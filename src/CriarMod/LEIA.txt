@@ -1,0 +1,75 @@
+CRIAR MOD PRO BONGO CAT (PawLoader)
+===================================
+
+Não precisa instalar nada: o compilador de C# (csc.exe) já vem no Windows.
+
+  1. Edite MeuMod.cs (Bloco de Notas, VS Code, o que quiser).
+  2. Feche o Bongo Cat.
+  3. Dois cliques em COMPILAR.bat -> sai mods\MeuMod.dll
+  4. Abra o jogo. Ctrl+Shift+M abre o PawLoader com o seu mod na lista.
+
+Pra mudar o nome do .dll: edite a linha "set NOME=MeuMod" no COMPILAR.bat.
+Todos os .cs desta pasta entram no mesmo .dll. Pra fazer outro mod,
+copie a pasta CriarMod inteira (ex.: CriarMod2) e mude o NOME.
+
+O compilador do Windows é C# 5: nada de $"texto {x}" nem "=>" em
+propriedades. Use "texto " + x e { get { return ...; } }.
+Lambdas normais (() => ..., v => ...) funcionam.
+
+O que o mod enxerga
+  Todas as .dll do jogo (Assembly-CSharp, UnityEngine.UI, TextMeshPro,
+  DOTween...) e o mscorlib completo. Então dá pra usar qualquer classe do
+  jogo direto: BongoCat.Cat, BongoCat.MainCat etc.
+  IMPORTANTE: a Unity deste jogo vem cortada (só o que o jogo usa). Se o
+  COMPILAR.bat reclamar que algo "não contém uma definição", é porque essa
+  função não existe no jogo (ex.: Color.HSVToRGB, Mathf.MoveTowards). Faça
+  a sua versão. Melhor dar erro aqui do que o jogo travar.
+
+Estrutura de um mod
+  public class MeuMod : PawMod { ... }   (PawMod é um MonoBehaviour)
+  Nome, Autor, Versao, Descricao  -> aparecem no menu
+  AoCarregar()        1 vez quando o .dll carrega
+  AoLigar()           quando liga (no início e pelo menu). Ponha PatchAll() aqui.
+  AoDesligar()        quando desliga no menu (patches do Harmony saem sozinhos)
+  AoJogoFicarPronto() 1 vez quando o gato já apareceu
+  CriarOpcoes(o)      opções do mod no menu (botão "Opções")
+  Update(), OnGUI()   como em qualquer MonoBehaviour (só rodam com o mod ligado)
+                      No OnGUI só existem GUI.Label e GUI.Box neste jogo.
+
+  Prontos pra usar: Log (BepInEx\LogOutput.log), Config (mods\config\<Nome>.cfg),
+  Harmony, Pasta (mods\<Nome>\), JogoPronto.
+
+Opções no menu (ficam com o visual do Bongo Cat sozinhas)
+  public override void CriarOpcoes(Opcoes o)
+  {
+      o.Titulo("Cores");
+      o.Texto("Um texto explicando.");
+      o.Chave(minhaConfigBool);                          // caixinha de marcar
+      o.Chave("Ligar brilho", () => brilho, v => brilho = v);
+      o.Barra(minhaConfigFloat, 0f, 5f);                 // barra com patinha
+      o.Barra("Velocidade", 0f, 5f, () => vel, v => vel = v);
+      o.Inteiro("Quantidade", 1, 10, () => qtd, v => qtd = v);
+      o.Escolha("Modo", new[] { "Rosa", "Azul" }, () => modo, v => modo = v);
+      o.Botao("Resetar", () => Resetar());
+  }
+  O menu lê os valores de novo a cada quadro, então sempre mostra o atual.
+
+Atalhos (classe Jogo)
+  Jogo.Gato                      o gato principal (BongoCat.Cat.Instance)
+  Jogo.Campo<T>(obj, "_nome")    lê campo, até privado
+  Jogo.MudarCampo(obj, "_nome", valor)
+  Jogo.PedirDesenho(true/false)  o Bongo Cat para de desenhar a tela quando
+                                 está parado; peça true pra animar algo sozinho
+                                 e false quando parar
+
+Harmony (rodar código seu antes/depois de QUALQUER função do jogo)
+  [HarmonyPatch(typeof(BongoCat.Cat), "Tap")]
+  static class MeuPatch {
+      static void Postfix() { ... }            // depois da função
+      // static bool Prefix() { return true; } // antes; false pula a original
+  }
+  Use typeof(Classe). Com o nome em texto ("BongoCat.Cat") o Harmony não acha.
+  Exemplo completo: Exemplo\ArcoIris.cs
+
+Regra combinada: só coisa local/visual. Nada que mexa em pontos, itens da
+Steam, ranking, lobby/rede ou que outros jogadores vejam.

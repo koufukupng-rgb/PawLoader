@@ -1,0 +1,807 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using HarmonyLib;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace PawLoader
+{
+    /// <summary>
+    /// Menu do PawLoader feito com a UI da própria Unity (uGUI + TextMeshPro).
+    /// O IMGUI deste jogo vem cortado, por isso nada de GUILayout aqui.
+    /// </summary>
+    public class Menu : MonoBehaviour
+    {
+        [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vKey);
+
+        public static Menu Instancia;
+        public static bool Aberto;
+
+        const float Largura = 280, Altura = 368;
+
+        Canvas _canvas;
+        CanvasScaler _scaler;
+        RectTransform _raiz, _janela, _listaMods, _paginaMods, _paginaConfig, _toast;
+        CanvasGroup _grupoJanela, _grupoToast;
+        TextMeshProUGUI _subtitulo, _status, _toastTxt, _atalhoAtual, _gravarTxt;
+        RectTransform _balao; CanvasGroup _grupoBalao; Image _abaModsImg, _abaConfigImg;
+        UiClique _abaMods, _abaConfig;
+        bool _construido, _naConfig, _posicionada;
+        int _tentativas;
+        float _anim;
+
+        string _aviso;
+        float _avisoInicio = -100f, _avisoDur;
+        float _statusAte;
+
+        bool _pediuDesenho, _forcou, _teclaAntes, _gravando;
+        string _atalhoTexto;
+        int[] _atalhoVk;
+        readonly HashSet<int> _jaApertadas = new HashSet<int>();
+
+        void Awake() { Instancia = this; }
+
+        public void Avisar(string texto, float segundos = 6f)
+        {
+            _aviso = texto;
+            _avisoDur = segundos;
+            _avisoInicio = -1f; // começa quando a interface estiver pronta
+        }
+
+        // =====================================================================
+        // Patches: a janela do Bongo Cat deixa o clique atravessar pra área de trabalho,
+        // menos em cima da interface dele. Isso faz o menu contar como interface.
+        // =====================================================================
+        static Type _tw;
+        static FieldInfo _forceInteractive, _osInstance;
+        static MethodInfo _getMousePos;
+
+        internal static void AplicarPatches(Harmony h)
+        {
+            try
+            {
+                _tw = AccessTools.TypeByName("BongoCat.OSSpecific.TransparentWindow");
+                if (_tw == null) { Loader.L.LogWarning("TransparentWindow não encontrado; o menu pode não receber cliques."); return; }
+                _forceInteractive = AccessTools.Field(_tw, "ForceInteractive");
+                _osInstance = AccessTools.Field(_tw, "OSInstance");
+                var m = AccessTools.Method(_tw, "MouseOnObject");
+                if (m != null) h.Patch(m, postfix: new HarmonyMethod(typeof(Menu), "PosMouseOnObject"));
+            }
+            catch (Exception e) { Loader.L.LogError("Patch do clique: " + e); }
+        }
+
+        static void PosMouseOnObject(ref bool __result)
+        {
+            if (!__result && Aberto && Instancia != null && Instancia.MouseNoMenu()) __result = true;
+        }
+
+        Vector2 PosicaoMouse()
+        {
+            try
+            {
+                if (_osInstance != null)
+                {
+                    var os = _osInstance.GetValue(null);
+                    if (os != null)
+                    {
+                        if (_getMousePos == null) _getMousePos = AccessTools.Method(os.GetType(), "GetMousePos");
+                        if (_getMousePos != null) return (Vector2)_getMousePos.Invoke(os, null);
+                    }
+                }
+            }
+            catch { }
+            return Input.mousePosition;
+        }
+
+        bool MouseNoMenu()
+        {
+            if (!_construido || _janela == null || !_janela.gameObject.activeSelf) return false;
+            return RectTransformUtility.RectangleContainsScreenPoint(_janela, PosicaoMouse(), null);
+        }
+
+        // =====================================================================
+        // Atalho
+        // =====================================================================
+        static readonly Dictionary<string, int> _teclas = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "CTRL", 0x11 }, { "CONTROL", 0x11 }, { "SHIFT", 0x10 }, { "ALT", 0x12 },
+            { "INSERT", 0x2D }, { "INS", 0x2D }, { "HOME", 0x24 }, { "END", 0x23 }, { "PAUSE", 0x13 },
+            { "DELETE", 0x2E }, { "DEL", 0x2E }, { "PAGEUP", 0x21 }, { "PGUP", 0x21 }, { "PAGEDOWN", 0x22 }, { "PGDN", 0x22 },
+        };
+
+        static string NomeTecla(int vk)
+        {
+            if (vk >= 0x41 && vk <= 0x5A) return ((char)vk).ToString();
+            if (vk >= 0x30 && vk <= 0x39) return ((char)vk).ToString();
+            if (vk >= 0x70 && vk <= 0x87) return "F" + (vk - 0x70 + 1);
+            switch (vk)
+            {
+                case 0x2D: return "Insert";
+                case 0x24: return "Home";
+                case 0x23: return "End";
+                case 0x13: return "Pause";
+                case 0x2E: return "Delete";
+                case 0x21: return "PageUp";
+                case 0x22: return "PageDown";
+            }
+            return null;
+        }
+
+        void LerAtalho()
+        {
+            string txt = Loader.Instancia.CfgAtalho.Value;
+            if (string.IsNullOrEmpty(txt)) txt = "Ctrl+Shift+M";
+            if (txt == _atalhoTexto) return;
+            _atalhoTexto = txt;
+            var lista = new List<int>();
+            foreach (var parte0 in txt.Split('+'))
+            {
+                string p = parte0.Trim().ToUpperInvariant();
+                int vk;
+                if (p.Length == 0) continue;
+                if (_teclas.TryGetValue(p, out vk)) lista.Add(vk);
+                else if (p.Length == 1 && char.IsLetterOrDigit(p[0])) lista.Add(p[0]);
+                else if (p[0] == 'F' && p.Length <= 3)
+                {
+                    int n;
+                    if (int.TryParse(p.Substring(1), out n) && n >= 1 && n <= 24) lista.Add(0x70 + n - 1);
+                }
+            }
+            if (lista.Count == 0) lista.AddRange(new[] { 0x11, 0x10, (int)'M' });
+            _atalhoVk = lista.ToArray();
+            AtualizarTextosAtalho();
+        }
+
+        static bool Apertada(int vk)
+        {
+            try { return (GetAsyncKeyState(vk) & 0x8000) != 0; } catch { return false; }
+        }
+
+        bool AtalhoApertado()
+        {
+            foreach (int vk in _atalhoVk) if (!Apertada(vk)) return false;
+            return true;
+        }
+
+        void ComecarGravacao()
+        {
+            _gravando = true;
+            _jaApertadas.Clear();
+            for (int vk = 0x08; vk <= 0xFE; vk++) if (Apertada(vk)) _jaApertadas.Add(vk);
+            _gravarTxt.text = "Aperte a combinação agora... (Esc cancela)";
+        }
+
+        void Gravar()
+        {
+            if (Apertada(0x1B)) { _gravando = false; _gravarTxt.text = "Gravar outra tecla"; _teclaAntes = true; return; }
+            for (int vk = 0x08; vk <= 0xFE; vk++)
+            {
+                bool ap = Apertada(vk);
+                if (!ap) { _jaApertadas.Remove(vk); continue; }
+                if (_jaApertadas.Contains(vk)) continue;
+                _jaApertadas.Add(vk);
+                string nome = NomeTecla(vk);
+                if (nome == null) continue; // Ctrl/Shift/Alt sozinhos e teclas sem nome
+                bool ctrl = Apertada(0x11), shift = Apertada(0x10), alt = Apertada(0x12);
+                bool simples = (vk >= 0x41 && vk <= 0x5A) || (vk >= 0x30 && vk <= 0x39);
+                if (simples && !ctrl && !alt && !shift)
+                {
+                    Status("Letra ou número sozinho atrapalha quem digita. Use junto com Ctrl, Shift ou Alt.", true);
+                    continue;
+                }
+                string s = (ctrl ? "Ctrl+" : "") + (shift ? "Shift+" : "") + (alt ? "Alt+" : "") + nome;
+                DefinirAtalho(s);
+                _gravando = false;
+                _gravarTxt.text = "Gravar outra tecla";
+                _teclaAntes = true; // não abre/fecha o menu na hora
+                return;
+            }
+        }
+
+        void DefinirAtalho(string s)
+        {
+            Loader.Instancia.CfgAtalho.Value = s;
+            LerAtalho();
+            Status("Atalho agora é " + s + ".", false);
+        }
+
+        void AtualizarTextosAtalho()
+        {
+            if (_subtitulo != null) _subtitulo.text = "v" + Loader.Versao + "  |  " + _atalhoTexto + " abre e fecha";
+            if (_atalhoAtual != null) _atalhoAtual.text = "Atual: <b>" + _atalhoTexto + "</b>";
+        }
+
+        // =====================================================================
+        // Ciclo
+        // =====================================================================
+        void Update()
+        {
+            LerAtalho();
+            if (_gravando) Gravar();
+            else
+            {
+                bool agora = AtalhoApertado();
+                if (agora && !_teclaAntes) Alternar();
+                _teclaAntes = agora;
+            }
+
+            if (!_construido) TentarConstruir();
+            bool animando = false;
+            if (_construido)
+            {
+                try { animando = Animar(); }
+                catch (Exception e) { Ui.Erro("Menu", e); }
+            }
+
+            bool precisaDesenho = Aberto || animando;
+            if (precisaDesenho != _pediuDesenho)
+            {
+                _pediuDesenho = precisaDesenho;
+                Jogo.PedirDesenho(precisaDesenho);
+            }
+
+            // Garante o clique em cima do menu mesmo quando o jogo não está checando o mouse.
+            bool quer = Aberto && (MouseNoMenu() || UiArrastar.Arrastando || UiBarra.Arrastando);
+            if (_forceInteractive != null && quer != _forcou)
+            {
+                _forcou = quer;
+                try { _forceInteractive.SetValue(null, quer); } catch { }
+            }
+        }
+
+        public void Alternar()
+        {
+            Aberto = !Aberto;
+            if (Aberto && _construido)
+            {
+                _janela.SetAsLastSibling();
+                Tema.Ler();          // segue o tema de UI que estiver equipado agora
+                RepintarTema();
+            }
+        }
+
+        float EscalaBase
+        {
+            get
+            {
+                if (Tema.EscalaDoJogo > 0.2f) return Tema.EscalaDoJogo;
+                return Mathf.Max(1f, Screen.height / 1080f * 2f);
+            }
+        }
+
+        float EscalaAtual
+        {
+            get
+            {
+                float e = Loader.Instancia.CfgEscala.Value;
+                if (e <= 0.1f) e = 1f;
+                return EscalaBase * Mathf.Clamp(e, 0.4f, 3f);
+            }
+        }
+
+        bool Animar()
+        {
+            float esc = EscalaAtual;
+            if (Mathf.Abs(_scaler.scaleFactor - esc) > 0.001f) _scaler.scaleFactor = esc;
+
+            // janela (abre com um "pulinho", como os popups do jogo)
+            float alvo = Aberto ? 1f : 0f;
+            _anim = Ui.Mover(_anim, alvo, Time.unscaledDeltaTime / 0.16f);
+            bool visivel = _anim > 0.001f;
+            if (_janela.gameObject.activeSelf != visivel) _janela.gameObject.SetActive(visivel);
+            if (visivel)
+            {
+                float t = _anim;
+                float e = Aberto ? 1f + 2.2f * Mathf.Pow(t - 1f, 3) + 1.2f * Mathf.Pow(t - 1f, 2) : t; // easeOutBack
+                _grupoJanela.alpha = Mathf.Clamp01(t * 1.6f);
+                float s = Mathf.LerpUnclamped(0.85f, 1f, e);
+                _janela.localScale = new Vector3(s, s, 1f);
+                if (!_posicionada) { _janela.anchoredPosition = Vector2.zero; _posicionada = true; }
+                Prender();
+            }
+
+            // aviso de início (balão no alto da tela)
+            if (_aviso != null && _avisoInicio < 0) _avisoInicio = Time.realtimeSinceStartup;
+            float a = 0f;
+            float idade = Time.realtimeSinceStartup - _avisoInicio;
+            if (_aviso != null && idade < _avisoDur && !Aberto)
+            {
+                if (_toastTxt.text != _aviso) _toastTxt.text = _aviso;
+                a = Mathf.Min(Mathf.Clamp01(idade / 0.25f), Mathf.Clamp01((_avisoDur - idade) / 0.5f));
+            }
+            bool toastVisivel = a > 0.001f;
+            if (_toast.gameObject.activeSelf != toastVisivel) _toast.gameObject.SetActive(toastVisivel);
+            _grupoToast.alpha = a;
+            _toast.anchoredPosition = new Vector2(0, -30 + (1f - a) * 12f);
+
+            // balão de status embaixo do menu
+            float restante = _statusAte - Time.realtimeSinceStartup;
+            float ab = visivel && _status.text.Length > 0 ? Mathf.Clamp01(restante / 0.4f) : 0f;
+            ab = Mathf.Min(ab, Mathf.Clamp01((Time.realtimeSinceStartup - (_statusAte - 5f)) / 0.15f));
+            bool balaoVisivel = ab > 0.001f;
+            if (_balao.gameObject.activeSelf != balaoVisivel) _balao.gameObject.SetActive(balaoVisivel);
+            _grupoBalao.alpha = ab;
+
+            if (_listaMods != null && _listaMods.childCount != Math.Max(1, Loader.Mods.Count)) ReconstruirLista();
+
+            return visivel && _anim < 1f || toastVisivel || balaoVisivel;
+        }
+
+        /// <summary>Não deixa a janela sair da tela.</summary>
+        void Prender()
+        {
+            Vector2 tela = _raiz.rect.size;
+            float mx = Mathf.Max(0f, (tela.x - Largura) / 2f), my = Mathf.Max(0f, (tela.y - Altura) / 2f);
+            var p = _janela.anchoredPosition;
+            p.x = Mathf.Clamp(p.x, -mx, mx);
+            p.y = Mathf.Clamp(p.y, -my, my);
+            _janela.anchoredPosition = p;
+        }
+
+        void Status(string texto, bool erro)
+        {
+            if (_status == null) return;
+            _status.text = texto;
+            _status.color = erro ? Tema.Erro : Tema.Pequeno.Cor;
+            _statusAte = Time.realtimeSinceStartup + 5f;
+        }
+
+        // =====================================================================
+        // Construção da interface (copiando o menu do jogo: 280 x 368)
+        // =====================================================================
+        void TentarConstruir()
+        {
+            if (Ui.Fonte == null) { _tentativas++; if (_tentativas == 600) Loader.L.LogWarning("Ainda sem fonte do TextMeshPro para o menu."); return; }
+            try
+            {
+                Tema.Ler();
+                Construir();
+                _construido = true;
+            }
+            catch (Exception e)
+            {
+                Ui.Erro("Montar o menu", e);
+                if (_raiz != null) Destroy(_raiz.gameObject);
+                _raiz = null;
+                enabled = false;
+            }
+        }
+
+        void Construir()
+        {
+            var go = new GameObject("PawLoaderUI", typeof(RectTransform));
+            go.layer = 5;
+            DontDestroyOnLoad(go);
+            _raiz = (RectTransform)go.transform;
+            _canvas = go.AddComponent<Canvas>();
+            _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            _canvas.sortingOrder = 32000;
+            _scaler = go.AddComponent<CanvasScaler>();
+            _scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+            _scaler.scaleFactor = EscalaAtual;
+            go.AddComponent<GraphicRaycaster>();
+
+            ConstruirToast();
+            ConstruirJanela();
+            _janela.gameObject.SetActive(false);
+            _toast.gameObject.SetActive(false);
+            _balao.gameObject.SetActive(false);
+            AtualizarTextosAtalho();
+            MostrarAba(false);
+        }
+
+        void ConstruirToast()
+        {
+            var fundo = Tema.Imagem(_raiz, "Aviso", Tema.Balao, Color.white, 8);
+            _toast = fundo.rectTransform;
+            _toast.anchorMin = _toast.anchorMax = new Vector2(0.5f, 1f);
+            _toast.pivot = new Vector2(0.5f, 1f);
+            _grupoToast = fundo.gameObject.AddComponent<CanvasGroup>();
+            var h = fundo.gameObject.AddComponent<HorizontalLayoutGroup>();
+            h.padding = new RectOffset(8, 12, 6, 6);
+            h.spacing = 6;
+            h.childAlignment = TextAnchor.MiddleLeft;
+            h.childControlWidth = true; h.childControlHeight = true;
+            h.childForceExpandWidth = false; h.childForceExpandHeight = false;
+            var fit = fundo.gameObject.AddComponent<ContentSizeFitter>();
+            fit.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var ic = Ui.Novo("Icone", _toast).gameObject.AddComponent<Image>();
+            ic.sprite = Ui.Icone; ic.preserveAspect = true; ic.raycastTarget = false;
+            Ui.Tam(ic, 18, 18);
+            // o balão do jogo é claro: texto escuro, como o "Hide Item" do inventário
+            _toastTxt = Tema.Escrever(_toast, "", Tema.Pequeno, 10);
+            _toastTxt.fontSharedMaterial = _toastTxt.font.material;
+            _toastTxt.color = new Color(0.196f, 0.196f, 0.196f);
+            _toastTxt.textWrappingMode = TextWrappingModes.NoWrap;
+        }
+
+        void ConstruirJanela()
+        {
+            // raiz invisível (arrasta a janela por qualquer parte que não seja botão/lista/barra)
+            var raiz = Ui.Caixa(_raiz, "Janela", Cor.Nada, 0);
+            raiz.raycastTarget = true;
+            _janela = raiz.rectTransform;
+            _janela.anchorMin = _janela.anchorMax = new Vector2(0.5f, 0.5f);
+            _janela.pivot = new Vector2(0.5f, 0.5f);
+            _janela.sizeDelta = new Vector2(Largura, Altura);
+            _grupoJanela = raiz.gameObject.AddComponent<CanvasGroup>();
+            var arr = raiz.gameObject.AddComponent<UiArrastar>();
+            arr.Alvo = _janela; arr.Tela = _canvas;
+
+            var moldura = Tema.Imagem(_janela, "Moldura", Tema.Moldura, Tema.Vermelho, 20);
+            Ui.Encher(moldura.rectTransform);
+            moldura.raycastTarget = true;
+            var pagina = Tema.Imagem(_janela, "Pagina", Tema.Pagina, Tema.Creme, 14);
+            if (Tema.Pagina.Achou) Ui.Encher(pagina.rectTransform);
+            else Ui.Encher(pagina.rectTransform, 10, 10, 10, 54);
+
+            // ---- abas (no alto, como as do jogo) ----
+            _abaModsImg = Aba(43, Ui.Icone, false, () => MostrarAba(false));
+            _abaConfigImg = Aba(87, Tema.IconeConfig.Achou ? Tema.IconeConfig.Sprite : null, true, () => MostrarAba(true));
+
+            // ---- fechar (bolinha no canto, igual ao do jogo) ----
+            var fechar = Ui.Novo("Fechar", _janela);
+            fechar.anchorMin = fechar.anchorMax = new Vector2(1, 1);
+            fechar.sizeDelta = new Vector2(38, 38);
+            fechar.anchoredPosition = new Vector2(-20, -20);
+            var ff = Tema.Imagem(fechar, "Fundo", Tema.FecharFundo, Tema.Vermelho, 19);
+            Ui.Encher(ff.rectTransform);
+            ff.raycastTarget = true;
+            if (Tema.FecharX.Achou)
+            {
+                var fx = Tema.Imagem(fechar, "X", Tema.FecharX, Color.white, 0);
+                Ui.Encher(fx.rectTransform, 1, 0.5f, 1, 0.5f);
+            }
+            else Ui.DesenharX(fechar, 14, Color.white);
+            var fc = ff.gameObject.AddComponent<UiClique>();
+            fc.Alvo = ff; fc.Tingir(ff.color);
+            fc.AoClicar = () => { Aberto = false; };
+
+            // ---- páginas (mesma área do conteúdo do menu do jogo: 244 x 254) ----
+            _paginaMods = Pagina("PaginaMods");
+            _paginaConfig = Pagina("PaginaConfig");
+            ConstruirPaginaMods();
+            ConstruirPaginaConfig();
+
+            // ---- rodapé ----
+            var rodape = Ui.Linha(_janela, 6);
+            rodape.anchorMin = rodape.anchorMax = new Vector2(0, 1);
+            rodape.pivot = new Vector2(0.5f, 0);
+            rodape.sizeDelta = new Vector2(244, 24);
+            rodape.anchoredPosition = new Vector2(140, -348);
+            rodape.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = true;
+            Ui.Tam(Ui.Botao(rodape, "Abrir pasta mods", AbrirPasta, false, 24, 11), -1, 24, 1);
+            Ui.Tam(Ui.Botao(rodape, "Procurar mods novos", ProcurarNovos, false, 24, 11), -1, 24, 1);
+
+            // ---- balão de status (aparece embaixo do menu) ----
+            var balao = Tema.Imagem(_janela, "Status", Tema.Balao, Color.white, 8);
+            _balao = balao.rectTransform;
+            _balao.anchorMin = _balao.anchorMax = new Vector2(0.5f, 0);
+            _balao.pivot = new Vector2(0.5f, 1);
+            _balao.anchoredPosition = new Vector2(0, -6);
+            _grupoBalao = balao.gameObject.AddComponent<CanvasGroup>();
+            var hb = balao.gameObject.AddComponent<HorizontalLayoutGroup>();
+            hb.padding = new RectOffset(10, 10, 5, 5);
+            hb.childControlWidth = true; hb.childControlHeight = true;
+            hb.childForceExpandWidth = false; hb.childForceExpandHeight = false;
+            var fb = balao.gameObject.AddComponent<ContentSizeFitter>();
+            fb.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            fb.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            _status = Tema.Escrever(_balao, "", Tema.Pequeno, 10, TextAlignmentOptions.Center);
+            _status.fontSharedMaterial = _status.font.material;
+            var le = Ui.Tam(_status, -1, -1);
+            le.preferredWidth = -1;
+            _status.textWrappingMode = TextWrappingModes.Normal;
+            var lim = _status.gameObject.AddComponent<UiAtualizar>();
+            lim.Acao = () => { float w = _status.GetPreferredValues(_status.text, 9999, 0).x; le.preferredWidth = Mathf.Min(w + 2, 250); };
+        }
+
+        RectTransform Pagina(string nome)
+        {
+            var p = Ui.Novo(nome, _janela);
+            p.anchorMin = p.anchorMax = new Vector2(0, 1);
+            p.sizeDelta = new Vector2(244, 254);
+            p.anchoredPosition = new Vector2(140, -191);
+            return p;
+        }
+
+        Image Aba(float x, Sprite icone, bool reservaTexto, Action aoClicar)
+        {
+            var img = Tema.Imagem(_janela, "Aba", Tema.Aba, Tema.Rosa, 8);
+            img.raycastTarget = true;
+            var rt = img.rectTransform;
+            rt.anchorMin = rt.anchorMax = new Vector2(0, 1);
+            rt.sizeDelta = new Vector2(42, 30);
+            rt.anchoredPosition = new Vector2(x, -37);
+            if (icone != null)
+            {
+                var ic = Ui.Novo("Icone", rt).gameObject.AddComponent<Image>();
+                ic.sprite = icone; ic.preserveAspect = true; ic.raycastTarget = false;
+                ic.color = new Color(1, 1, 1, 0.9f);
+                Ui.Encher(ic.rectTransform, 5, 5, 5, 5);
+            }
+            else if (reservaTexto)
+            {
+                var t = Tema.Escrever(rt, "Cfg", Tema.TextoBotao, 11, TextAlignmentOptions.Center);
+                Ui.Encher(t.rectTransform);
+            }
+            var c = img.gameObject.AddComponent<UiClique>();
+            c.Alvo = img; c.AoClicar = aoClicar; c.Tingir(img.color);
+            return img;
+        }
+
+        void MostrarAba(bool config)
+        {
+            _naConfig = config;
+            _paginaMods.gameObject.SetActive(!config);
+            _paginaConfig.gameObject.SetActive(config);
+            PintarAba(_abaModsImg, !config);
+            PintarAba(_abaConfigImg, config);
+        }
+
+        static void PintarAba(Image aba, bool ativa)
+        {
+            Tema.Aplicar(aba, ativa ? Tema.AbaSelecionada : Tema.Aba, ativa ? Tema.Vermelho : Tema.Rosa, 8);
+            var c = aba.GetComponent<UiClique>();
+            if (c != null) c.Tingir(aba.color);
+            // a aba escolhida fica um pouco mais alta, como no jogo
+            var rt = aba.rectTransform;
+            rt.sizeDelta = new Vector2(42, ativa ? 34 : 30);
+            rt.anchoredPosition = new Vector2(rt.anchoredPosition.x, ativa ? -35 : -37);
+        }
+
+        /// <summary>Atualiza as cores quando o tema do jogo mudou.</summary>
+        void RepintarTema()
+        {
+            if (_abaModsImg == null) return;
+            PintarAba(_abaModsImg, !_naConfig);
+            PintarAba(_abaConfigImg, _naConfig);
+        }
+
+        /// <summary>Cabeçalho igual ao do jogo: "PawLoader > Mods".</summary>
+        void Cabecalho(RectTransform pagina, string categoria, bool comSubtitulo)
+        {
+            var t = Tema.Escrever(pagina, "PawLoader  >  " + categoria, Tema.Titulo, 14);
+            var rt = t.rectTransform;
+            rt.anchorMin = new Vector2(0, 1); rt.anchorMax = new Vector2(1, 1); rt.pivot = new Vector2(0.5f, 1);
+            rt.sizeDelta = new Vector2(-4, 18); rt.anchoredPosition = new Vector2(0, 0);
+            t.textWrappingMode = TextWrappingModes.NoWrap;
+            if (comSubtitulo)
+            {
+                _subtitulo = Tema.Escrever(pagina, "", Tema.Pequeno, 9);
+                var srt = _subtitulo.rectTransform;
+                srt.anchorMin = new Vector2(0, 1); srt.anchorMax = new Vector2(1, 1); srt.pivot = new Vector2(0.5f, 1);
+                srt.sizeDelta = new Vector2(-4, 12); srt.anchoredPosition = new Vector2(0, -19);
+                _subtitulo.textWrappingMode = TextWrappingModes.NoWrap;
+            }
+        }
+
+        /// <summary>Lista com rolagem igual à do jogo. Devolve o conteúdo.</summary>
+        RectTransform Rolagem(RectTransform pai, float cima, float baixo)
+        {
+            var area = Ui.Novo("Rolagem", pai);
+            Ui.Encher(area, 0, baixo, 0, cima);
+            var vista = Ui.Caixa(area, "Vista", Cor.Nada, 0);
+            vista.raycastTarget = true;
+            Ui.Encher(vista.rectTransform, 0, 0, 12, 0);
+            vista.gameObject.AddComponent<RectMask2D>();
+
+            var conteudo = Ui.Novo("Conteudo", vista.transform);
+            conteudo.anchorMin = new Vector2(0, 1); conteudo.anchorMax = new Vector2(1, 1); conteudo.pivot = new Vector2(0.5f, 1);
+            conteudo.sizeDelta = Vector2.zero; conteudo.anchoredPosition = Vector2.zero;
+            Ui.Coluna(conteudo.gameObject, 0, 0, 2, 6, 6);
+            conteudo.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            var trilho = Tema.Imagem(area, "BarraRolagem", Tema.RolagemFundo, new Color(0, 0, 0, 0.12f), 4);
+            var tr = trilho.rectTransform;
+            tr.anchorMin = new Vector2(1, 0); tr.anchorMax = new Vector2(1, 1); tr.pivot = new Vector2(1, 0.5f);
+            tr.sizeDelta = new Vector2(8, -12); tr.anchoredPosition = Vector2.zero;
+            var deslizar = Ui.Novo("Area", tr);
+            Ui.Encher(deslizar);
+            var alca = Tema.Imagem(deslizar, "Alca", Tema.RolagemAlca, Tema.Vermelho, 4);
+            alca.raycastTarget = true;
+            Ui.Encher(alca.rectTransform);
+            var sb = trilho.gameObject.AddComponent<Scrollbar>();
+            sb.handleRect = alca.rectTransform;
+            sb.targetGraphic = alca;
+            sb.direction = Scrollbar.Direction.BottomToTop;
+            sb.transition = Selectable.Transition.None;
+            var nav = new Navigation(); nav.mode = Navigation.Mode.None; sb.navigation = nav;
+
+            var sr = area.gameObject.AddComponent<ScrollRect>();
+            sr.content = conteudo;
+            sr.viewport = vista.rectTransform;
+            sr.horizontal = false;
+            sr.vertical = true;
+            sr.movementType = ScrollRect.MovementType.Clamped;
+            sr.scrollSensitivity = 20f;
+            sr.inertia = true;
+            sr.decelerationRate = 0.1f;
+            sr.verticalScrollbar = sb;
+            sr.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.Permanent;
+            return conteudo;
+        }
+
+        // ---------------- página Mods ----------------
+        void ConstruirPaginaMods()
+        {
+            Cabecalho(_paginaMods, "Mods", true);
+            _listaMods = Rolagem(_paginaMods, 36, 0);
+            ReconstruirLista();
+        }
+
+        void AbrirPasta()
+        {
+            try { Process.Start("explorer.exe", "\"" + Loader.PastaMods + "\""); }
+            catch (Exception ex) { Status("Não abriu a pasta: " + ex.Message, true); }
+        }
+
+        void ProcurarNovos()
+        {
+            int n = Loader.Instancia.CarregarNovos();
+            Status(n == 0 ? "Nenhum mod novo na pasta." : n == 1 ? "1 mod novo carregado!" : n + " mods novos carregados!", false);
+            ReconstruirLista();
+        }
+
+        internal void ReconstruirLista()
+        {
+            if (_listaMods == null) return;
+            for (int i = _listaMods.childCount - 1; i >= 0; i--)
+            {
+                var c = _listaMods.GetChild(i).gameObject;
+                c.transform.SetParent(null, false);
+                Destroy(c);
+            }
+
+            if (Loader.Mods.Count == 0)
+            {
+                var vazio = Tema.Imagem(_listaMods, "Vazio", Tema.Painel, new Color(0.867f, 0.11f, 0f, 0.1f), 6);
+                Ui.Coluna(vazio.gameObject, 10, 10, 12, 12, 4).childAlignment = TextAnchor.UpperCenter;
+                var ic = Ui.Novo("Icone", vazio.transform).gameObject.AddComponent<Image>();
+                ic.sprite = Ui.Icone; ic.preserveAspect = true; ic.raycastTarget = false;
+                Ui.Tam(ic, -1, 40);
+                Tema.Escrever(vazio.transform, "Nenhum mod ainda", Tema.Texto, 13, TextAlignmentOptions.Center);
+                Tema.Escrever(vazio.transform, "Jogue um arquivo .dll na pasta \"mods\" e clique em \"Procurar mods novos\".",
+                    Tema.Pequeno, 10, TextAlignmentOptions.Center);
+                return;
+            }
+
+            foreach (var info in Loader.Mods) CardMod.Criar(_listaMods, info);
+        }
+
+        // ---------------- página Configurações ----------------
+        void ConstruirPaginaConfig()
+        {
+            Cabecalho(_paginaConfig, "Configurações", false);
+            var cont = Rolagem(_paginaConfig, 22, 0);
+
+            var o = Secao(cont, "Atalho do menu");
+            _atalhoAtual = Tema.Escrever(o.Pai, "", Tema.Texto, 11);
+            for (int l = 0; l < 2; l++)
+            {
+                var chips = Ui.Linha(o.Pai, 4);
+                chips.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = true;
+                foreach (var s in l == 0 ? new[] { "Ctrl+Shift+M", "Alt+M" } : new[] { "F10", "Insert" })
+                {
+                    string atalho = s;
+                    Ui.Tam(Ui.Botao(chips, atalho, () => DefinirAtalho(atalho), false, 20, 10), -1, 20, 1);
+                }
+            }
+            var gravar = Ui.Botao(o.Pai, "Gravar outra tecla", null, false, 22, 11);
+            _gravarTxt = gravar.Rotulo;
+            gravar.AoClicar = () => { if (_gravando) { _gravando = false; _gravarTxt.text = "Gravar outra tecla"; } else ComecarGravacao(); };
+
+            o = Secao(cont, "Tamanho do menu");
+            o.Barra("Tamanho", 0.5f, 2f, () => { float e = Loader.Instancia.CfgEscala.Value; return e <= 0.1f ? 1f : e; },
+                v => Loader.Instancia.CfgEscala.Value = v, 2);
+            var barra = o.Pai.GetComponentsInChildren<UiBarra>(true);
+            if (barra.Length > 0) barra[barra.Length - 1].Formatar = v => Mathf.RoundToInt(v * 100) + "%";
+            o.Botao("Igual ao menu do jogo", () => Loader.Instancia.CfgEscala.Value = 1f);
+
+            o = Secao(cont, "Geral");
+            o.Chave("Aviso quando o jogo abre", () => Loader.Instancia.CfgAviso.Value, v => Loader.Instancia.CfgAviso.Value = v);
+
+            o = Secao(cont, "Sobre");
+            o.Texto("PawLoader " + Loader.Versao + ", carregador de mods do Bongo Cat.");
+            o.Texto("Mods ficam em: " + Loader.PastaMods);
+            o.Texto("Pra criar o seu, abra a pasta CriarMod e siga o LEIA.");
+        }
+
+        static Opcoes Secao(Transform pai, string titulo)
+        {
+            var card = Tema.Imagem(pai, "Secao", Tema.Painel, new Color(0.867f, 0.11f, 0f, 0.1f), 6);
+            Ui.Coluna(card.gameObject, 8, 8, 6, 8, 5);
+            Tema.Escrever(card.transform, titulo, Tema.Texto, 13);
+            return new Opcoes(card.transform, "PawLoader");
+        }
+    }
+
+    /// <summary>Um mod na lista, no formato das linhas de configuração do jogo.</summary>
+    public class CardMod : MonoBehaviour
+    {
+        InfoMod _info;
+        TextMeshProUGUI _erro, _txtOpcoes;
+        GameObject _botaoOpcoes, _area;
+        CanvasGroup _grupo;
+        bool _temOpcoes, _montadas;
+
+        internal static void Criar(Transform pai, InfoMod info)
+        {
+            var card = Tema.Imagem(pai, "Mod", Tema.Painel, new Color(0.867f, 0.11f, 0f, 0.1f), 6);
+            Ui.Coluna(card.gameObject, 6, 6, 5, 6, 3);
+            var c = card.gameObject.AddComponent<CardMod>();
+            c._info = info;
+            c._grupo = card.gameObject.AddComponent<CanvasGroup>();
+
+            var linha = Ui.Linha(card.transform, 6);
+            if (info.Componente != null)
+                UiChave.Criar(linha, () => info.Ligado, v => Loader.Ligar(info, v), 22);
+            string versao = string.IsNullOrEmpty(info.Versao) ? "" : " <size=9>v" + info.Versao + "</size>";
+            var nome = Tema.Escrever(linha, info.Nome + versao, Tema.Texto, 13);
+            Ui.Tam(nome, -1, -1, 1);
+
+            Tema.Escrever(card.transform, "por " + info.Autor + "  |  " + System.IO.Path.GetFileName(info.Arquivo), Tema.Pequeno, 9);
+            if (!string.IsNullOrEmpty(info.Descricao)) Tema.Escrever(card.transform, info.Descricao, Tema.Pequeno, 10);
+            c._erro = Tema.Escrever(card.transform, "", Tema.Pequeno, 10);
+            c._erro.color = Tema.Erro;
+            c._erro.gameObject.SetActive(false);
+
+            c._temOpcoes = info.Mod != null && TemOpcoes(info.Mod);
+            if (c._temOpcoes)
+            {
+                var b = Ui.Botao(card.transform, "Opções", () => { info.AbrirOpcoes = !info.AbrirOpcoes; }, false, 20, 10);
+                c._botaoOpcoes = b.gameObject;
+                c._txtOpcoes = b.Rotulo;
+                var area = Ui.Novo("Opcoes", card.transform);
+                Ui.Coluna(area.gameObject, 2, 2, 4, 2, 5);
+                var linhaP = Tema.Imagem(area, "Pontilhado", Tema.Pontilhado, new Color(1, 1, 1, 0.3f), 0);
+                linhaP.type = Image.Type.Tiled;
+                Ui.Tam(linhaP, -1, 2);
+                c._area = area.gameObject;
+                c._area.SetActive(false);
+            }
+        }
+
+        static bool TemOpcoes(PawMod mod)
+        {
+            var m = mod.GetType().GetMethod("CriarOpcoes", new[] { typeof(Opcoes) });
+            return m != null && m.DeclaringType != typeof(PawMod);
+        }
+
+        void Update()
+        {
+            // desligado fica meio apagado, como as opções desativadas do jogo
+            float alvo = _info.Ligado || _info.Componente == null ? 1f : 0.6f;
+            _grupo.alpha = Mathf.Lerp(_grupo.alpha, alvo, Mathf.Min(1f, Time.unscaledDeltaTime * 12f));
+
+            bool temErro = _info.Erro != null;
+            if (_erro.gameObject.activeSelf != temErro) _erro.gameObject.SetActive(temErro);
+            if (temErro && _erro.text != _info.Erro) _erro.text = _info.Erro;
+
+            if (!_temOpcoes) return;
+            bool mostrarBotao = _info.Ligado;
+            if (_botaoOpcoes.activeSelf != mostrarBotao) _botaoOpcoes.SetActive(mostrarBotao);
+            bool mostrarArea = mostrarBotao && _info.AbrirOpcoes;
+            if (mostrarArea && !_montadas)
+            {
+                _montadas = true;
+                try { _info.Mod.CriarOpcoes(new Opcoes(_area.transform, _info.Nome)); }
+                catch (Exception e)
+                {
+                    var t = Tema.Escrever(_area.transform, "Erro nas opções: " + Loader.Raiz(e).Message, Tema.Pequeno, 10);
+                    t.color = Tema.Erro;
+                    Ui.Erro(_info.Nome, e);
+                }
+            }
+            if (_area.activeSelf != mostrarArea) _area.SetActive(mostrarArea);
+            string txt = _info.AbrirOpcoes ? "Esconder opções" : "Opções";
+            if (_txtOpcoes.text != txt) _txtOpcoes.text = txt;
+        }
+    }
+}

@@ -1,0 +1,297 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using BepInEx;
+using BepInEx.Configuration;
+using BepInEx.Logging;
+using HarmonyLib;
+using UnityEngine;
+
+namespace PawLoader
+{
+    public class InfoMod
+    {
+        public string Arquivo;
+        public string Nome;
+        public string Autor = "?";
+        public string Versao = "";
+        public string Descricao = "";
+        public string Erro;
+        public Behaviour Componente;   // PawMod ou plugin BepInEx
+        public PawMod Mod { get { return Componente as PawMod; } }
+        public bool Ligado { get { return Componente != null && Componente.enabled; } }
+        public bool AbrirOpcoes;
+    }
+
+    [BepInPlugin(Guid, "PawLoader", Versao)]
+    public class Loader : BaseUnityPlugin
+    {
+        public const string Guid = "br.daniel.pawloader";
+        public const string Versao = "1.1.0";
+
+        public static Loader Instancia;
+        public static readonly List<InfoMod> Mods = new List<InfoMod>();
+        public static string PastaMods;
+        public static string PastaConfig;
+
+        internal static ManualLogSource L;
+        internal ConfigEntry<string> CfgAtalho;
+        internal ConfigEntry<bool> CfgAviso;
+        internal ConfigEntry<float> CfgEscala;
+
+        static readonly HashSet<string> _carregados = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        static HashSet<string> _desligados = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        GameObject _raiz;
+        Menu _menu;
+
+        void Awake()
+        {
+            Instancia = this;
+            L = Logger;
+            CfgAtalho = Config.Bind("Menu", "Atalho", "Ctrl+Shift+M",
+                "Tecla que abre o menu de mods. Ex.: Ctrl+Shift+M, Alt+F1, F10");
+            CfgAviso = Config.Bind("Menu", "AvisoAoAbrir", true,
+                "Mostra um aviso rápido com quantos mods carregaram quando o jogo abre.");
+            CfgEscala = Config.Bind("Menu", "Escala", 1f,
+                "Tamanho do menu comparado ao menu do jogo. 1 = igual, 1.25 = 25% maior.");
+
+            PastaMods = Path.Combine(Paths.GameRootPath, "mods");
+            PastaConfig = Path.Combine(PastaMods, "config");
+            Directory.CreateDirectory(PastaMods);
+            Directory.CreateDirectory(PastaConfig);
+            LerDesligados();
+
+            AppDomain.CurrentDomain.AssemblyResolve += Resolver;
+
+            _raiz = new GameObject("PawMods");
+            _raiz.hideFlags = HideFlags.HideAndDontSave;
+            DontDestroyOnLoad(_raiz);
+            _menu = _raiz.AddComponent<Menu>();
+
+            var h = new Harmony(Guid);
+            Menu.AplicarPatches(h);
+
+            CarregarNovos();
+            L.LogInfo("PawLoader " + Versao + ": " + Mods.Count + " mod(s) em " + PastaMods);
+            if (CfgAviso.Value) _menu.Avisar(TextoAviso());
+        }
+
+        internal static string TextoAviso()
+        {
+            int ok = Mods.Count(m => m.Erro == null);
+            int erro = Mods.Count - ok;
+            string s = "PawLoader: " + ok + (ok == 1 ? " mod carregado" : " mods carregados");
+            if (erro > 0) s += ", " + erro + " com erro";
+            return s + ". Menu: " + Instancia.CfgAtalho.Value;
+        }
+
+        static Assembly Resolver(object sender, ResolveEventArgs args)
+        {
+            try
+            {
+                string nome = new AssemblyName(args.Name).Name + ".dll";
+                foreach (var arq in Directory.GetFiles(PastaMods, nome, SearchOption.AllDirectories))
+                    return Assembly.LoadFrom(arq);
+            }
+            catch { }
+            return null;
+        }
+
+        /// <summary>Carrega todo .dll da pasta mods que ainda não foi carregado. Retorna quantos entraram.</summary>
+        public int CarregarNovos()
+        {
+            int antes = Mods.Count;
+            string[] arquivos;
+            try { arquivos = Directory.GetFiles(PastaMods, "*.dll", SearchOption.TopDirectoryOnly); }
+            catch (Exception e) { L.LogError(e); return 0; }
+            Array.Sort(arquivos, StringComparer.OrdinalIgnoreCase);
+            foreach (var arq in arquivos)
+            {
+                if (_carregados.Contains(arq)) continue;
+                _carregados.Add(arq);
+                CarregarArquivo(arq);
+            }
+            return Mods.Count - antes;
+        }
+
+        void CarregarArquivo(string arq)
+        {
+            string nomeArq = Path.GetFileNameWithoutExtension(arq);
+            Assembly asm;
+            try { asm = Assembly.LoadFrom(arq); }
+            catch (Exception e)
+            {
+                Mods.Add(new InfoMod { Arquivo = arq, Nome = nomeArq, Erro = "Não abriu o .dll: " + e.Message });
+                L.LogError(nomeArq + ": " + e);
+                return;
+            }
+
+            Type[] tipos;
+            try { tipos = asm.GetTypes(); }
+            catch (ReflectionTypeLoadException e)
+            {
+                tipos = e.Types.Where(t => t != null).ToArray();
+                foreach (var le in e.LoaderExceptions.Take(3)) L.LogWarning(nomeArq + ": " + le.Message);
+            }
+
+            int achados = 0;
+            foreach (var t in tipos)
+            {
+                if (t.IsAbstract || t.IsInterface) continue;
+                if (typeof(PawMod).IsAssignableFrom(t)) { CriarPawMod(arq, t); achados++; }
+                else if (typeof(BaseUnityPlugin).IsAssignableFrom(t) && t.GetCustomAttributes(typeof(BepInPlugin), false).Length > 0)
+                { CriarPluginBepInEx(arq, t); achados++; }
+            }
+            if (achados == 0)
+                Mods.Add(new InfoMod { Arquivo = arq, Nome = nomeArq,
+                    Erro = "Nenhum mod dentro. A classe precisa herdar de PawLoader.PawMod (ou ser um plugin BepInEx)." });
+        }
+
+        GameObject NovoObjeto(string nome)
+        {
+            var go = new GameObject("Mod_" + nome);
+            go.SetActive(false); // Awake do mod só roda depois de tudo pronto
+            go.transform.SetParent(_raiz.transform, false);
+            return go;
+        }
+
+        void CriarPawMod(string arq, Type t)
+        {
+            var info = new InfoMod { Arquivo = arq, Nome = t.Name };
+            Mods.Add(info);
+            GameObject go = null;
+            try
+            {
+                go = NovoObjeto(t.Name);
+                var mod = (PawMod)go.AddComponent(t);
+                info.Componente = mod;
+                info.Nome = Seguro(() => mod.Nome, t.Name);
+                info.Autor = Seguro(() => mod.Autor, "?");
+                info.Versao = Seguro(() => mod.Versao, "");
+                info.Descricao = Seguro(() => mod.Descricao, "");
+
+                string limpo = Limpar(info.Nome);
+                mod.Arquivo = arq;
+                mod.Log = BepInEx.Logging.Logger.CreateLogSource(info.Nome);
+                mod.Config = new ConfigFile(Path.Combine(PastaConfig, limpo + ".cfg"), true);
+                mod.Harmony = new Harmony("pawloader." + limpo);
+                mod.Pasta = Path.Combine(PastaMods, limpo);
+
+                bool ligar = !_desligados.Contains(info.Nome);
+                mod.enabled = ligar;
+                go.SetActive(true);
+                mod.AoCarregar();
+                if (ligar) { mod._ligado = true; mod.AoLigar(); }
+                L.LogInfo("Mod carregado: " + info.Nome + " " + info.Versao + (ligar ? "" : " (desligado)"));
+            }
+            catch (Exception e)
+            {
+                info.Erro = "Erro ao iniciar: " + Raiz(e).Message;
+                L.LogError(info.Nome + ": " + e);
+                if (info.Componente != null) info.Componente.enabled = false;
+            }
+        }
+
+        void CriarPluginBepInEx(string arq, Type t)
+        {
+            var meta = (BepInPlugin)t.GetCustomAttributes(typeof(BepInPlugin), false)[0];
+            var info = new InfoMod { Arquivo = arq, Nome = meta.Name, Versao = meta.Version.ToString(),
+                Descricao = "Plugin BepInEx (" + meta.GUID + ")" };
+            Mods.Add(info);
+            try
+            {
+                var go = NovoObjeto(meta.Name);
+                info.Componente = (Behaviour)go.AddComponent(t);
+                info.Componente.enabled = !_desligados.Contains(info.Nome);
+                go.SetActive(true);
+                L.LogInfo("Plugin BepInEx carregado da pasta mods: " + meta.Name);
+            }
+            catch (Exception e)
+            {
+                info.Erro = "Erro ao iniciar: " + Raiz(e).Message;
+                L.LogError(meta.Name + ": " + e);
+            }
+        }
+
+        public static void Ligar(InfoMod info, bool ligar)
+        {
+            if (info.Componente == null) return;
+            try
+            {
+                var mod = info.Mod;
+                if (mod != null)
+                {
+                    if (ligar && !mod._ligado)
+                    {
+                        mod.enabled = true; mod._ligado = true; mod.AoLigar();
+                    }
+                    else if (!ligar && mod._ligado)
+                    {
+                        mod._ligado = false;
+                        try { mod.AoDesligar(); } finally { mod.Harmony.UnpatchSelf(); mod.enabled = false; }
+                    }
+                }
+                else info.Componente.enabled = ligar;
+                info.Erro = null;
+            }
+            catch (Exception e)
+            {
+                info.Erro = (ligar ? "Erro ao ligar: " : "Erro ao desligar: ") + Raiz(e).Message;
+                L.LogError(info.Nome + ": " + e);
+            }
+            if (ligar) _desligados.Remove(info.Nome); else _desligados.Add(info.Nome);
+            SalvarDesligados();
+        }
+
+        void Update()
+        {
+            Jogo.Aplicar();
+            if (!Jogo.Pronto) return;
+            foreach (var info in Mods)
+            {
+                var mod = info.Mod;
+                if (mod == null || mod._avisouPronto || info.Erro != null) continue;
+                mod._avisouPronto = true;
+                try { mod.AoJogoFicarPronto(); }
+                catch (Exception e) { info.Erro = "Erro em AoJogoFicarPronto: " + Raiz(e).Message; L.LogError(info.Nome + ": " + e); }
+            }
+        }
+
+        static string ArqDesligados { get { return Path.Combine(PastaConfig, "desligados.txt"); } }
+
+        static void LerDesligados()
+        {
+            try
+            {
+                if (File.Exists(ArqDesligados))
+                    _desligados = new HashSet<string>(File.ReadAllLines(ArqDesligados).Select(s => s.Trim()).Where(s => s.Length > 0),
+                        StringComparer.OrdinalIgnoreCase);
+            }
+            catch { }
+        }
+
+        static void SalvarDesligados()
+        {
+            try { File.WriteAllLines(ArqDesligados, _desligados.ToArray()); } catch { }
+        }
+
+        static string Seguro(Func<string> f, string padrao)
+        {
+            try { var s = f(); return string.IsNullOrEmpty(s) ? padrao : s; } catch { return padrao; }
+        }
+
+        static string Limpar(string s)
+        {
+            foreach (var c in Path.GetInvalidFileNameChars()) s = s.Replace(c, '_');
+            return s;
+        }
+
+        internal static Exception Raiz(Exception e)
+        {
+            while (e is TargetInvocationException && e.InnerException != null) e = e.InnerException;
+            return e;
+        }
+    }
+}

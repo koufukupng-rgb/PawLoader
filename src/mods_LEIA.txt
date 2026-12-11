@@ -1,0 +1,37 @@
+PAWLOADER - pasta de mods do Bongo Cat
+======================================
+
+Como colocar um mod
+  1. Feche o Bongo Cat.
+  2. Jogue o arquivo .dll do mod aqui nesta pasta (mods).
+  3. Abra o jogo pela Steam.
+  (Com o jogo aberto também dá: jogue o .dll aqui e clique em "Procurar mods novos" no menu.)
+
+Menu do PawLoader (dentro do jogo)
+  Ctrl+Shift+M abre e fecha. Funciona mesmo com outra janela na frente.
+  Tem o mesmo visual do menu do Bongo Cat e segue o tema de UI que você usa.
+  - Caixinha de cada mod: liga e desliga na hora, sem reiniciar.
+  - Opções: aparece quando o mod tem configurações.
+  - Aba da engrenagem: muda o atalho (dá pra gravar qualquer combinação),
+    o tamanho do menu e o aviso de quando o jogo abre.
+  - Dá pra arrastar o menu pela borda.
+
+Tirar um mod
+  Feche o jogo e apague o .dll. (Ou só desmarque no menu, ele lembra.)
+
+Pastas
+  mods\config\    configs de cada mod (.cfg, dá pra editar no Bloco de Notas)
+  mods\config\desligados.txt   lista dos mods que você desligou no menu
+  mods\NomeDoMod\  arquivos extras de um mod (imagens, sons), se ele usar
+
+Deu problema?
+  O log fica em BepInEx\LogOutput.log (na pasta do jogo). Os erros de mod
+  também aparecem em vermelho no menu.
+  Pra voltar o jogo ao normal: rode o instalador e clique em Desinstalar.
+  A pasta mods fica guardada.
+
+Mod de exemplo que já vem: ArcoIris.dll (Gato Arco-Íris). Pode apagar.
+
+Regra combinada: mods aqui são só pra coisas na SUA tela (visual, sons,
+informação). Nada de mexer em pontos, itens/baús da Steam, ranking, lobby
+ou qualquer coisa que os outros vejam. Isso pode dar ban na conta Steam.
