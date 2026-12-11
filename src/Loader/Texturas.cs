@@ -153,7 +153,10 @@ namespace PawLoader
         /// <summary>Lê a pasta assets de novo e troca tudo que está na tela.</summary>
         public static void Recarregar()
         {
-            // 1) devolve o original em tudo
+            // 1) devolve o original em tudo. Antes, esvazia o mapa: senão o patch do setter
+            //    trocaria de novo pela textura velha (que vai ser apagada) e o gato ficaria branco.
+            _arquivos.Clear();
+            _troca.Clear();
             var imagens = Resources.FindObjectsOfTypeAll<Image>();
             foreach (var img in imagens)
             {
@@ -162,10 +165,9 @@ namespace PawLoader
                 if (img.sprite != null && _volta.TryGetValue(img.sprite, out o)) img.sprite = o;
                 if (img.overrideSprite != null && _volta.TryGetValue(img.overrideSprite, out o)) img.overrideSprite = o;
             }
-            foreach (var t in _texturas) if (t != null) UnityEngine.Object.Destroy(t);
-            _texturas.Clear();
-            _troca.Clear();
             _volta.Clear();
+            var velhas = new List<Texture2D>(_texturas);
+            _texturas.Clear();
 
             // 2) lê a pasta
             _arquivos.Clear();
@@ -187,6 +189,8 @@ namespace PawLoader
                     if (b != a) { img.sprite = b; n++; }
                 }
             }
+            // só agora apaga as texturas velhas (nada aponta mais pra elas)
+            foreach (var t in velhas) if (t != null) UnityEngine.Object.Destroy(t);
             if (_arquivos.Count > 0 || n > 0) Loader.L.LogInfo("assets: " + _arquivos.Count + " PNG(s), " + n + " imagem(ns) trocada(s) na tela.");
             Jogo.PedirDesenhoPorUmTempo();
         }
