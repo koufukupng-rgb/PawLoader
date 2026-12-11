@@ -25,6 +25,13 @@ namespace PawLoader
         public bool AbrirOpcoes;
     }
 
+    /// <summary>Textos em inglês (padrão) ou português (config Idioma = pt).</summary>
+    public static class Txt
+    {
+        public static bool Pt { get { return Loader.Instancia != null && Loader.Instancia.CfgIdioma != null && Loader.Instancia.CfgIdioma.Value == "pt"; } }
+        public static string L(string ingles, string portugues) { return Pt ? portugues : ingles; }
+    }
+
     [BepInPlugin(Guid, "PawLoader", Versao)]
     public class Loader : BaseUnityPlugin
     {
@@ -40,6 +47,7 @@ namespace PawLoader
         internal ConfigEntry<string> CfgAtalho;
         internal ConfigEntry<bool> CfgAviso;
         internal ConfigEntry<float> CfgEscala;
+        internal ConfigEntry<string> CfgIdioma;
 
         static readonly HashSet<string> _carregados = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         static HashSet<string> _desligados = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -57,6 +65,7 @@ namespace PawLoader
             CfgEscala = Config.Bind("Menu", "Escala", 1f,
                 "Tamanho do menu comparado ao menu do jogo. 1 = igual, 1.25 = 25% maior.");
 
+            CfgIdioma = Config.Bind("Menu", "Idioma", "en", "Menu language: en (English) or pt (Português).");
             PastaMods = Path.Combine(Paths.GameRootPath, "mods");
             PastaConfig = Path.Combine(PastaMods, "config");
             Directory.CreateDirectory(PastaMods);
@@ -82,8 +91,8 @@ namespace PawLoader
         {
             int ok = Mods.Count(m => m.Erro == null);
             int erro = Mods.Count - ok;
-            string s = "PawLoader: " + ok + (ok == 1 ? " mod carregado" : " mods carregados");
-            if (erro > 0) s += ", " + erro + " com erro";
+            string s = "PawLoader: " + ok + (ok == 1 ? Txt.L(" mod loaded", " mod carregado") : Txt.L(" mods loaded", " mods carregados"));
+            if (erro > 0) s += ", " + erro + Txt.L(" with errors", " com erro");
             return s + ". Menu: " + Instancia.CfgAtalho.Value;
         }
 
@@ -123,7 +132,7 @@ namespace PawLoader
             try { asm = Assembly.LoadFrom(arq); }
             catch (Exception e)
             {
-                Mods.Add(new InfoMod { Arquivo = arq, Nome = nomeArq, Erro = "Não abriu o .dll: " + e.Message });
+                Mods.Add(new InfoMod { Arquivo = arq, Nome = nomeArq, Erro = Txt.L("Could not open the .dll: ", "Não abriu o .dll: ") + e.Message });
                 L.LogError(nomeArq + ": " + e);
                 return;
             }
@@ -146,7 +155,7 @@ namespace PawLoader
             }
             if (achados == 0)
                 Mods.Add(new InfoMod { Arquivo = arq, Nome = nomeArq,
-                    Erro = "Nenhum mod dentro. A classe precisa herdar de PawLoader.PawMod (ou ser um plugin BepInEx)." });
+                    Erro = Txt.L("No mod inside. The class must inherit PawLoader.PawMod (or be a BepInEx plugin).", "Nenhum mod dentro. A classe precisa herdar de PawLoader.PawMod (ou ser um plugin BepInEx).") });
         }
 
         GameObject NovoObjeto(string nome)
@@ -188,7 +197,7 @@ namespace PawLoader
             }
             catch (Exception e)
             {
-                info.Erro = "Erro ao iniciar: " + Raiz(e).Message;
+                info.Erro = Txt.L("Error on start: ", "Erro ao iniciar: ") + Raiz(e).Message;
                 L.LogError(info.Nome + ": " + e);
                 if (info.Componente != null) info.Componente.enabled = false;
             }
@@ -210,7 +219,7 @@ namespace PawLoader
             }
             catch (Exception e)
             {
-                info.Erro = "Erro ao iniciar: " + Raiz(e).Message;
+                info.Erro = Txt.L("Error on start: ", "Erro ao iniciar: ") + Raiz(e).Message;
                 L.LogError(meta.Name + ": " + e);
             }
         }
@@ -238,7 +247,7 @@ namespace PawLoader
             }
             catch (Exception e)
             {
-                info.Erro = (ligar ? "Erro ao ligar: " : "Erro ao desligar: ") + Raiz(e).Message;
+                info.Erro = (ligar ? Txt.L("Error turning on: ", "Erro ao ligar: ") : Txt.L("Error turning off: ", "Erro ao desligar: ")) + Raiz(e).Message;
                 L.LogError(info.Nome + ": " + e);
             }
             if (ligar) _desligados.Remove(info.Nome); else _desligados.Add(info.Nome);
@@ -255,7 +264,7 @@ namespace PawLoader
                 if (mod == null || mod._avisouPronto || info.Erro != null) continue;
                 mod._avisouPronto = true;
                 try { mod.AoJogoFicarPronto(); }
-                catch (Exception e) { info.Erro = "Erro em AoJogoFicarPronto: " + Raiz(e).Message; L.LogError(info.Nome + ": " + e); }
+                catch (Exception e) { info.Erro = Txt.L("Error in AoJogoFicarPronto: ", "Erro em AoJogoFicarPronto: ") + Raiz(e).Message; L.LogError(info.Nome + ": " + e); }
             }
         }
 

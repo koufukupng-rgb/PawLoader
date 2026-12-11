@@ -12,10 +12,10 @@ using UnityEngine.UI;
 
 public class ArcoIris : PawMod
 {
-    public override string Nome { get { return "Gato Arco-Íris"; } }
+    public override string Nome { get { return "Rainbow Cat"; } }
     public override string Autor { get { return "Claude"; } }
     public override string Versao { get { return "1.0.0"; } }
-    public override string Descricao { get { return "Exemplo: o gato muda de cor sozinho, ou a cada tecla. Só na sua tela."; } }
+    public override string Descricao { get { return Txt.L("Example: the cat changes color by itself, or on every key. Only on your screen.", "Exemplo: o gato muda de cor sozinho, ou a cada tecla. Só na sua tela."); } }
 
     public static ArcoIris Instancia;
 
@@ -112,12 +112,12 @@ public class ArcoIris : PawMod
 
     public override void CriarOpcoes(Opcoes o)
     {
-        o.Barra(_velocidade, 0f, 2f, "Velocidade");
-        o.Barra(_saturacao, 0f, 1f, "Saturação");
-        o.Chave("Só trocar de cor quando eu apertar uma tecla",
+        o.Barra(_velocidade, 0f, 2f, Txt.L("Speed", "Velocidade"));
+        o.Barra(_saturacao, 0f, 1f, Txt.L("Saturation", "Saturação"));
+        o.Chave(Txt.L("Only change color when I press a key", "Só trocar de cor quando eu apertar uma tecla"),
             () => _soNaTecla.Value,
             v => { _soNaTecla.Value = v; AtualizarDesenho(); });
-        o.Botao("Voltar pro vermelho", () => { _matiz = 0f; Pintar(); });
+        o.Botao(Txt.L("Back to red", "Voltar pro vermelho"), () => { _matiz = 0f; Pintar(); });
     }
 }
 

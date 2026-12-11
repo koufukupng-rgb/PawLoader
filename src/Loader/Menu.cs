@@ -39,7 +39,7 @@ namespace PawLoader
         float _avisoInicio = -100f, _avisoDur;
         float _statusAte;
 
-        bool _pediuDesenho, _forcou, _teclaAntes, _gravando;
+        bool _pediuDesenho, _forcou, _teclaAntes, _gravando, _reconstruir;
         string _atalhoTexto;
         int[] _atalhoVk;
         readonly HashSet<int> _jaApertadas = new HashSet<int>();
@@ -173,12 +173,12 @@ namespace PawLoader
             _gravando = true;
             _jaApertadas.Clear();
             for (int vk = 0x08; vk <= 0xFE; vk++) if (Apertada(vk)) _jaApertadas.Add(vk);
-            _gravarTxt.text = "Aperte a combinação agora... (Esc cancela)";
+            _gravarTxt.text = Txt.L("Press the keys now... (Esc cancels)", "Aperte a combinação agora... (Esc cancela)");
         }
 
         void Gravar()
         {
-            if (Apertada(0x1B)) { _gravando = false; _gravarTxt.text = "Gravar outra tecla"; _teclaAntes = true; return; }
+            if (Apertada(0x1B)) { _gravando = false; _gravarTxt.text = Txt.L("Record another key", "Gravar outra tecla"); _teclaAntes = true; return; }
             for (int vk = 0x08; vk <= 0xFE; vk++)
             {
                 bool ap = Apertada(vk);
@@ -191,13 +191,13 @@ namespace PawLoader
                 bool simples = (vk >= 0x41 && vk <= 0x5A) || (vk >= 0x30 && vk <= 0x39);
                 if (simples && !ctrl && !alt && !shift)
                 {
-                    Status("Letra ou número sozinho atrapalha quem digita. Use junto com Ctrl, Shift ou Alt.", true);
+                    Status(Txt.L("A letter or number alone gets in the way when typing. Use it with Ctrl, Shift or Alt.", "Letra ou número sozinho atrapalha quem digita. Use junto com Ctrl, Shift ou Alt."), true);
                     continue;
                 }
                 string s = (ctrl ? "Ctrl+" : "") + (shift ? "Shift+" : "") + (alt ? "Alt+" : "") + nome;
                 DefinirAtalho(s);
                 _gravando = false;
-                _gravarTxt.text = "Gravar outra tecla";
+                _gravarTxt.text = Txt.L("Record another key", "Gravar outra tecla");
                 _teclaAntes = true; // não abre/fecha o menu na hora
                 return;
             }
@@ -207,13 +207,13 @@ namespace PawLoader
         {
             Loader.Instancia.CfgAtalho.Value = s;
             LerAtalho();
-            Status("Atalho agora é " + s + ".", false);
+            Status(Txt.L("Hotkey is now ", "Atalho agora é ") + s + ".", false);
         }
 
         void AtualizarTextosAtalho()
         {
-            if (_subtitulo != null) _subtitulo.text = "v" + Loader.Versao + "  |  " + _atalhoTexto + " abre e fecha";
-            if (_atalhoAtual != null) _atalhoAtual.text = "Atual: <b>" + _atalhoTexto + "</b>";
+            if (_subtitulo != null) _subtitulo.text = "v" + Loader.Versao + "  |  " + _atalhoTexto + Txt.L(" opens and closes", " abre e fecha");
+            if (_atalhoAtual != null) _atalhoAtual.text = Txt.L("Current: <b>", "Atual: <b>") + _atalhoTexto + "</b>";
         }
 
         // =====================================================================
@@ -230,6 +230,18 @@ namespace PawLoader
                 _teclaAntes = agora;
             }
 
+            if (_reconstruir && _construido)
+            {
+                // idioma mudou: monta o menu de novo no mesmo lugar
+                _reconstruir = false;
+                Vector2 pos = _janela.anchoredPosition;
+                bool naConfig = _naConfig;
+                Destroy(_raiz.gameObject);
+                _raiz = null; _listaMods = null; _subtitulo = null; _atalhoAtual = null;
+                _construido = false;
+                TentarConstruir();
+                if (_construido) { _janela.anchoredPosition = pos; MostrarAba(naConfig); _anim = Aberto ? 1f : 0f; }
+            }
             if (!_construido) TentarConstruir();
             bool animando = false;
             if (_construido)
@@ -476,8 +488,8 @@ namespace PawLoader
             rodape.sizeDelta = new Vector2(244, 24);
             rodape.anchoredPosition = new Vector2(140, -348);
             rodape.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = true;
-            Ui.Tam(Ui.Botao(rodape, "Abrir pasta mods", AbrirPasta, false, 24, 11), -1, 24, 1);
-            Ui.Tam(Ui.Botao(rodape, "Procurar mods novos", ProcurarNovos, false, 24, 11), -1, 24, 1);
+            Ui.Tam(Ui.Botao(rodape, Txt.L("Open mods folder", "Abrir pasta mods"), AbrirPasta, false, 24, 11), -1, 24, 1);
+            Ui.Tam(Ui.Botao(rodape, Txt.L("Look for new mods", "Procurar mods novos"), ProcurarNovos, false, 24, 11), -1, 24, 1);
 
             // ---- balão de status (aparece embaixo do menu) ----
             var balao = Tema.Imagem(_janela, "Status", Tema.Balao, Color.white, 8);
@@ -639,13 +651,13 @@ namespace PawLoader
         void AbrirPasta()
         {
             try { Process.Start("explorer.exe", "\"" + Loader.PastaMods + "\""); }
-            catch (Exception ex) { Status("Não abriu a pasta: " + ex.Message, true); }
+            catch (Exception ex) { Status(Txt.L("Could not open the folder: ", "Não abriu a pasta: ") + ex.Message, true); }
         }
 
         void ProcurarNovos()
         {
             int n = Loader.Instancia.CarregarNovos();
-            Status(n == 0 ? "Nenhum mod novo na pasta." : n == 1 ? "1 mod novo carregado!" : n + " mods novos carregados!", false);
+            Status(n == 0 ? Txt.L("No new mods in the folder.", "Nenhum mod novo na pasta.") : n == 1 ? Txt.L("1 new mod loaded!", "1 mod novo carregado!") : n + Txt.L(" new mods loaded!", " mods novos carregados!"), false);
             ReconstruirLista();
         }
 
@@ -666,8 +678,8 @@ namespace PawLoader
                 var ic = Ui.Novo("Icone", vazio.transform).gameObject.AddComponent<Image>();
                 ic.sprite = Ui.Icone; ic.preserveAspect = true; ic.raycastTarget = false;
                 Ui.Tam(ic, -1, 40);
-                Tema.Escrever(vazio.transform, "Nenhum mod ainda", Tema.Texto, 13, TextAlignmentOptions.Center);
-                Tema.Escrever(vazio.transform, "Jogue um arquivo .dll na pasta \"mods\" e clique em \"Procurar mods novos\".",
+                Tema.Escrever(vazio.transform, Txt.L("No mods yet", "Nenhum mod ainda"), Tema.Texto, 13, TextAlignmentOptions.Center);
+                Tema.Escrever(vazio.transform, Txt.L("Drop a .dll file into the \"mods\" folder and click \"Look for new mods\".", "Jogue um arquivo .dll na pasta \"mods\" e clique em \"Procurar mods novos\"."),
                     Tema.Pequeno, 10, TextAlignmentOptions.Center);
                 return;
             }
@@ -678,10 +690,14 @@ namespace PawLoader
         // ---------------- página Configurações ----------------
         void ConstruirPaginaConfig()
         {
-            Cabecalho(_paginaConfig, "Configurações", false);
+            Cabecalho(_paginaConfig, Txt.L("Settings", "Configurações"), false);
             var cont = Rolagem(_paginaConfig, 22, 0);
 
-            var o = Secao(cont, "Atalho do menu");
+            var o = Secao(cont, "Language / Idioma");
+            o.Escolha(Txt.L("Language", "Idioma"), new[] { "English", "Português" }, () => Txt.Pt ? 1 : 0,
+                i => { Loader.Instancia.CfgIdioma.Value = i == 1 ? "pt" : "en"; _reconstruir = true; });
+
+            o = Secao(cont, Txt.L("Menu hotkey", "Atalho do menu"));
             _atalhoAtual = Tema.Escrever(o.Pai, "", Tema.Texto, 11);
             for (int l = 0; l < 2; l++)
             {
@@ -693,24 +709,24 @@ namespace PawLoader
                     Ui.Tam(Ui.Botao(chips, atalho, () => DefinirAtalho(atalho), false, 20, 10), -1, 20, 1);
                 }
             }
-            var gravar = Ui.Botao(o.Pai, "Gravar outra tecla", null, false, 22, 11);
+            var gravar = Ui.Botao(o.Pai, Txt.L("Record another key", "Gravar outra tecla"), null, false, 22, 11);
             _gravarTxt = gravar.Rotulo;
-            gravar.AoClicar = () => { if (_gravando) { _gravando = false; _gravarTxt.text = "Gravar outra tecla"; } else ComecarGravacao(); };
+            gravar.AoClicar = () => { if (_gravando) { _gravando = false; _gravarTxt.text = Txt.L("Record another key", "Gravar outra tecla"); } else ComecarGravacao(); };
 
-            o = Secao(cont, "Tamanho do menu");
-            o.Barra("Tamanho", 0.5f, 2f, () => { float e = Loader.Instancia.CfgEscala.Value; return e <= 0.1f ? 1f : e; },
+            o = Secao(cont, Txt.L("Menu size", "Tamanho do menu"));
+            o.Barra(Txt.L("Size", "Tamanho"), 0.5f, 2f, () => { float e = Loader.Instancia.CfgEscala.Value; return e <= 0.1f ? 1f : e; },
                 v => Loader.Instancia.CfgEscala.Value = v, 2);
             var barra = o.Pai.GetComponentsInChildren<UiBarra>(true);
             if (barra.Length > 0) barra[barra.Length - 1].Formatar = v => Mathf.RoundToInt(v * 100) + "%";
-            o.Botao("Igual ao menu do jogo", () => Loader.Instancia.CfgEscala.Value = 1f);
+            o.Botao(Txt.L("Same as the game menu", "Igual ao menu do jogo"), () => Loader.Instancia.CfgEscala.Value = 1f);
 
-            o = Secao(cont, "Geral");
-            o.Chave("Aviso quando o jogo abre", () => Loader.Instancia.CfgAviso.Value, v => Loader.Instancia.CfgAviso.Value = v);
+            o = Secao(cont, Txt.L("General", "Geral"));
+            o.Chave(Txt.L("Notice when the game starts", "Aviso quando o jogo abre"), () => Loader.Instancia.CfgAviso.Value, v => Loader.Instancia.CfgAviso.Value = v);
 
-            o = Secao(cont, "Sobre");
-            o.Texto("PawLoader " + Loader.Versao + ", carregador de mods do Bongo Cat.");
-            o.Texto("Mods ficam em: " + Loader.PastaMods);
-            o.Texto("Pra criar o seu, abra a pasta CriarMod e siga o LEIA.");
+            o = Secao(cont, Txt.L("About", "Sobre"));
+            o.Texto("PawLoader " + Loader.Versao + Txt.L(", mod loader for Bongo Cat.", ", carregador de mods do Bongo Cat."));
+            o.Texto(Txt.L("Mods live in: ", "Mods ficam em: ") + Loader.PastaMods);
+            o.Texto(Txt.L("To make your own, open the CriarMod folder and read the LEIA file.", "Pra criar o seu, abra a pasta CriarMod e siga o LEIA."));
         }
 
         static Opcoes Secao(Transform pai, string titulo)
@@ -746,7 +762,7 @@ namespace PawLoader
             var nome = Tema.Escrever(linha, info.Nome + versao, Tema.Texto, 13);
             Ui.Tam(nome, -1, -1, 1);
 
-            Tema.Escrever(card.transform, "por " + info.Autor + "  |  " + System.IO.Path.GetFileName(info.Arquivo), Tema.Pequeno, 9);
+            Tema.Escrever(card.transform, Txt.L("by ", "por ") + info.Autor + "  |  " + System.IO.Path.GetFileName(info.Arquivo), Tema.Pequeno, 9);
             if (!string.IsNullOrEmpty(info.Descricao)) Tema.Escrever(card.transform, info.Descricao, Tema.Pequeno, 10);
             c._erro = Tema.Escrever(card.transform, "", Tema.Pequeno, 10);
             c._erro.color = Tema.Erro;
@@ -755,7 +771,7 @@ namespace PawLoader
             c._temOpcoes = info.Mod != null && TemOpcoes(info.Mod);
             if (c._temOpcoes)
             {
-                var b = Ui.Botao(card.transform, "Opções", () => { info.AbrirOpcoes = !info.AbrirOpcoes; }, false, 20, 10);
+                var b = Ui.Botao(card.transform, Txt.L("Options", "Opções"), () => { info.AbrirOpcoes = !info.AbrirOpcoes; }, false, 20, 10);
                 c._botaoOpcoes = b.gameObject;
                 c._txtOpcoes = b.Rotulo;
                 var area = Ui.Novo("Opcoes", card.transform);
@@ -794,13 +810,13 @@ namespace PawLoader
                 try { _info.Mod.CriarOpcoes(new Opcoes(_area.transform, _info.Nome)); }
                 catch (Exception e)
                 {
-                    var t = Tema.Escrever(_area.transform, "Erro nas opções: " + Loader.Raiz(e).Message, Tema.Pequeno, 10);
+                    var t = Tema.Escrever(_area.transform, Txt.L("Error in options: ", "Erro nas opções: ") + Loader.Raiz(e).Message, Tema.Pequeno, 10);
                     t.color = Tema.Erro;
                     Ui.Erro(_info.Nome, e);
                 }
             }
             if (_area.activeSelf != mostrarArea) _area.SetActive(mostrarArea);
-            string txt = _info.AbrirOpcoes ? "Esconder opções" : "Opções";
+            string txt = _info.AbrirOpcoes ? Txt.L("Hide options", "Esconder opções") : Txt.L("Options", "Opções");
             if (_txtOpcoes.text != txt) _txtOpcoes.text = txt;
         }
     }

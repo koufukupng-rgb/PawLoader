@@ -2,217 +2,223 @@
 
 # PawLoader
 
-Carregador de mods pro **Bongo Cat** (Steam). Instala com um .exe só, e cada mod
-é um arquivo `.dll` que você joga na pasta `mods` do jogo. No jogo, **Ctrl+Shift+M**
-abre o menu do PawLoader, que tem a cara do menu do próprio Bongo Cat e segue o
-tema de interface que você estiver usando.
+**English** | [Português](README.pt-BR.md)
 
-> Combinado do projeto: mods são só pra coisas na **sua** tela (visual, sons,
-> informação). Nada de mexer em pontos, baús/itens da Steam, ranking, lobby ou
-> no que o jogo manda pros outros jogadores. Isso é trapaça e pode dar ban na Steam.
-> Por isso o PawLoader não tem nada de rede: quem quiser ver o efeito de um mod
-> instala o mesmo `.dll`.
+A mod loader for **Bongo Cat** (Steam). It installs with a single .exe, and every
+mod is one `.dll` file you drop into the game's `mods` folder. In game,
+**Ctrl+Shift+M** opens the PawLoader menu, which looks like Bongo Cat's own menu
+and follows whatever UI theme you have equipped.
 
-## Instalar
+> Project rule: mods are only for things on **your** screen (visuals, sounds,
+> info). Nothing that touches points, chests/Steam items, leaderboards, lobbies or
+> what the game sends to other players. That is cheating and can get your Steam
+> account banned. PawLoader has no networking with the game: anyone who wants to
+> see a mod's effect installs the same `.dll`.
 
-1. Baixe o `PawLoader.exe` na aba **Releases**.
-2. Rode e clique em **Instalar / Atualizar** (ele acha o Bongo Cat sozinho pela Steam).
-   Se o Windows avisar "protegeu o computador": *Mais informações > Executar assim mesmo*.
-3. Abra o Bongo Cat pela Steam e aperte **Ctrl+Shift+M**.
+## Install
 
-Pra tirar: rode o instalador de novo e clique em **Desinstalar**. A pasta `mods` fica guardada.
+1. Download `PawLoader.exe` from the **Releases** tab.
+2. Run it and click **Install / Update**. It finds Bongo Cat through Steam by itself.
+   If Windows says it "protected your PC": *More info > Run anyway*.
+3. Start Bongo Cat from Steam and press **Ctrl+Shift+M**.
 
-### O que vai pra pasta do jogo
+To remove it, run the installer again and click **Uninstall**. Your `mods` folder is kept.
+
+The installer and the in-game menu are in English by default; switch to Portuguese with the button in the installer or in the menu settings (gear tab).
+
+### What goes into the game folder
 
 ```
 BongoCat/
-  winhttp.dll, doorstop_config.ini     Doorstop (faz o BepInEx iniciar junto com o jogo)
+  winhttp.dll, doorstop_config.ini     Doorstop (starts BepInEx with the game)
   BepInEx/core/                        BepInEx 5, Harmony, MonoMod, Cecil
-  BepInEx/libs_completas/              mscorlib completo + PawLoader.System(.Core)
-  BepInEx/plugins/PawLoader/           o PawLoader
-  mods/                                seus mods (.dll) e mods/config/ (configs)
-  CriarMod/                            kit pra fazer mod sem instalar nada
+  BepInEx/libs_completas/              full mscorlib + PawLoader.System(.Core)
+  BepInEx/plugins/PawLoader/           PawLoader itself
+  mods/                                your mods (.dll) and mods/config/ (settings)
+  CriarMod/                            kit to make a mod without installing anything
 ```
 
-Nenhum arquivo do jogo é alterado.
+No game file is changed.
 
-## Usar mods
+## Using mods
 
-- Jogue o `.dll` em `mods` (com o jogo fechado, ou aberto e clique em **Procurar mods novos**).
-- Cada mod tem uma caixinha no menu: liga e desliga na hora.
-- **Opções** aparece quando o mod tem configurações.
-- A aba da engrenagem muda o atalho (dá pra gravar qualquer combinação), o tamanho do menu e o aviso de quando o jogo abre.
-- Configs ficam em `mods/config/<NomeDoMod>.cfg` (dá pra editar no Bloco de Notas).
-- Log: `BepInEx/LogOutput.log`. Se o BepInEx nem iniciar, o erro fica em `preloader_*.log` na pasta do jogo.
+- Drop the `.dll` into `mods` (with the game closed, or open it and click **Look for new mods**).
+- Every mod has a checkbox in the menu that turns it on and off right away.
+- **Options** shows up when the mod has settings.
+- The gear tab changes the hotkey (you can record any combination), the menu size and the startup notice.
+- Settings live in `mods/config/<ModName>.cfg` (plain text).
+- Log: `BepInEx/LogOutput.log`. If BepInEx does not even start, the error is in `preloader_*.log` in the game folder.
 
-## Fazer um mod
+## Making a mod
 
-Não precisa instalar nada: o Windows já vem com o compilador de C# (.NET Framework 4, C# 5).
+You don't need to install anything: Windows already ships the C# compiler (.NET Framework 4, C# 5).
 
-1. Abra a pasta `CriarMod` dentro da pasta do jogo e edite o `MeuMod.cs`.
-2. Feche o Bongo Cat e dê dois cliques no `COMPILAR.bat`. Sai `mods/MeuMod.dll`.
-3. Abra o jogo. Seu mod aparece no menu.
+1. Open the `CriarMod` folder inside the game folder and edit `MeuMod.cs`.
+2. Close Bongo Cat and double-click `COMPILAR.bat`. You get `mods/MeuMod.dll`.
+3. Start the game. Your mod shows up in the menu.
 
-Quer usar Visual Studio/Rider? Crie uma *Class Library (.NET Framework 4.x)* e
-referencie as mesmas dlls que o `COMPILAR.bat` usa (lista em [Bibliotecas](#bibliotecas)).
+Prefer Visual Studio or Rider? Create a *Class Library (.NET Framework 4.x)* and
+reference the same dlls `COMPILAR.bat` uses (see [Libraries](#libraries)).
 
-### O menor mod possível
+The API names are in Portuguese (the project started that way). Each table below gives the meaning.
+
+### Smallest possible mod
 
 ```csharp
 using PawLoader;
 using HarmonyLib;
 using UnityEngine;
 
-public class MeuMod : PawMod
+public class MyMod : PawMod
 {
-    public override string Nome { get { return "Meu Mod"; } }
-    public override string Autor { get { return "Daniel"; } }
-    public override string Versao { get { return "1.0.0"; } }
-    public override string Descricao { get { return "Conta as teclas."; } }
+    public override string Nome { get { return "My Mod"; } }        // name
+    public override string Autor { get { return "You"; } }          // author
+    public override string Versao { get { return "1.0.0"; } }       // version
+    public override string Descricao { get { return "Counts keys."; } } // description
 
-    public static int Teclas;
+    public static int Keys;
 
-    public override void AoLigar() { PatchAll(); }
+    public override void AoLigar() { PatchAll(); }   // "on enable"
 
-    public override void CriarOpcoes(Opcoes o)
+    public override void CriarOpcoes(Opcoes o)       // "create options"
     {
-        o.Botao("Zerar", () => Teclas = 0);
+        o.Botao("Reset", () => Keys = 0);            // button
     }
 
-    void OnGUI() { GUI.Label(new Rect(20, 20, 300, 30), "Teclas: " + Teclas); }
+    void OnGUI() { GUI.Label(new Rect(20, 20, 300, 30), "Keys: " + Keys); }
 }
 
 [HarmonyPatch(typeof(BongoCat.Cat), "Tap")]
-static class ContarTecla
+static class CountKey
 {
-    static void Postfix() { MeuMod.Teclas++; }
+    static void Postfix() { MyMod.Keys++; }
 }
 ```
 
-### Classe `PawMod`
+### `PawMod` class
 
-Todo mod herda de `PawLoader.PawMod`, que é um `MonoBehaviour` normal da Unity
-(`Update`, `LateUpdate`, `OnGUI` etc. funcionam e só rodam com o mod ligado).
+Every mod inherits from `PawLoader.PawMod`, a regular Unity `MonoBehaviour`
+(`Update`, `LateUpdate`, `OnGUI` etc. work and only run while the mod is on).
 
-| Sobrescreva | Quando roda |
+| Override | When it runs |
 |---|---|
-| `Nome`, `Autor`, `Versao`, `Descricao` | textos que aparecem no menu |
-| `AoCarregar()` | 1 vez, quando o `.dll` carrega (mesmo desligado) |
-| `AoLigar()` | quando o mod liga (no início e pelo menu). Lugar de chamar `PatchAll()` |
-| `AoDesligar()` | quando desliga pelo menu. Os patches do Harmony saem sozinhos |
-| `AoJogoFicarPronto()` | 1 vez, quando o gato principal já existe |
-| `CriarOpcoes(Opcoes o)` | monta as opções do mod no menu (1 vez, na primeira vez que abre) |
+| `Nome`, `Autor`, `Versao`, `Descricao` | name, author, version, description shown in the menu |
+| `AoCarregar()` | "on load": once, when the `.dll` loads (even if disabled) |
+| `AoLigar()` | "on enable": at startup and when turned on in the menu. Call `PatchAll()` here |
+| `AoDesligar()` | "on disable": when turned off in the menu. Harmony patches are removed for you |
+| `AoJogoFicarPronto()` | "on game ready": once, when the main cat exists |
+| `CriarOpcoes(Opcoes o)` | "create options": builds the mod's options in the menu (once, the first time they open) |
 
-| Já vem pronto | O que é |
+| Ready to use | What it is |
 |---|---|
-| `Log` | log do BepInEx (`Log.LogInfo("oi")`) |
-| `Config` | config do BepInEx salva em `mods/config/<Nome>.cfg` |
-| `Harmony` | Harmony só deste mod |
-| `Pasta` | `mods/<Nome>/`, pra imagens, sons etc. |
-| `Arquivo` | caminho do `.dll` |
-| `JogoPronto` | `true` depois que o gato apareceu |
-| `PatchAll()` | aplica todos os `[HarmonyPatch]` do seu `.dll` |
-| `PedirDesenho(bool)` | veja `Jogo.PedirDesenho` abaixo |
+| `Log` | BepInEx logger (`Log.LogInfo("hi")`) |
+| `Config` | BepInEx config saved in `mods/config/<Name>.cfg` |
+| `Harmony` | a Harmony instance just for this mod |
+| `Pasta` | "folder": `mods/<Name>/`, for images, sounds etc. |
+| `Arquivo` | "file": path of the `.dll` |
+| `JogoPronto` | "game ready": `true` after the cat shows up |
+| `PatchAll()` | applies every `[HarmonyPatch]` in your `.dll` |
+| `PedirDesenho(bool)` | "request drawing", see `Jogo.PedirDesenho` below |
 
-### Opções no menu (`Opcoes`)
+### Menu options (`Opcoes`)
 
-Tudo ganha o visual do Bongo Cat sozinho. Os valores são lidos de novo a cada
-quadro, então o menu sempre mostra o valor atual.
+Everything gets the Bongo Cat look automatically. Values are read again every
+frame, so the menu always shows the current value.
 
 ```csharp
 public override void CriarOpcoes(Opcoes o)
 {
-    o.Titulo("Cores");
-    o.Texto("Um texto pequeno explicando.");
-    o.Chave(minhaConfigBool);                                  // caixinha de marcar
-    o.Chave("Brilho", () => brilho, v => brilho = v);
-    o.Barra(minhaConfigFloat, 0f, 5f);                         // barra com a patinha
-    o.Barra("Velocidade", 0f, 5f, () => vel, v => vel = v, 2); // 2 casas decimais
-    o.Inteiro("Quantidade", 1, 10, () => qtd, v => qtd = v);
-    o.Escolha("Modo", new[] { "Rosa", "Azul" }, () => modo, v => modo = v);
-    o.Botao("Resetar", () => Resetar());
-    o.Espaco(8);
+    o.Titulo("Colors");                                        // title
+    o.Texto("A small explanation.");                           // text
+    o.Chave(myBoolConfig);                                     // checkbox ("switch")
+    o.Chave("Glow", () => glow, v => glow = v);
+    o.Barra(myFloatConfig, 0f, 5f);                            // slider with the paw ("bar")
+    o.Barra("Speed", 0f, 5f, () => speed, v => speed = v, 2); // 2 decimals
+    o.Inteiro("Amount", 1, 10, () => amount, v => amount = v); // integer slider
+    o.Escolha("Mode", new[] { "Pink", "Blue" }, () => mode, v => mode = v); // choice
+    o.Botao("Reset", () => Reset());                           // button
+    o.Espaco(8);                                               // spacing
 }
 ```
 
-`o.Pai` é o `Transform` onde as opções ficam, pra quem quiser montar coisa própria com uGUI.
+`o.Pai` ("parent") is the `Transform` that holds the options, if you want to build your own uGUI.
 
-### Classe `Jogo`
+### `Jogo` ("Game") class
 
-| Função | O que faz |
+| Function | What it does |
 |---|---|
-| `Jogo.Gato` | o gato principal (`BongoCat.Cat.Instance`), ou `null` |
-| `Jogo.Pronto` | `true` se o gato já existe |
-| `Jogo.Campo<T>(obj, "_nome")` | lê um campo, até privado |
-| `Jogo.MudarCampo(obj, "_nome", valor)` | muda um campo, até privado |
-| `Jogo.PedirDesenho(true/false)` | o Bongo Cat para de desenhar a tela quando está parado, pra gastar menos PC. Peça `true` pra animar algo sozinho e `false` quando parar. É contado: cada `true` precisa de um `false` |
+| `Jogo.Gato` | the main cat (`BongoCat.Cat.Instance`), or `null` |
+| `Jogo.Pronto` | `true` if the cat exists |
+| `Jogo.Campo<T>(obj, "_name")` | reads a field, even private |
+| `Jogo.MudarCampo(obj, "_name", value)` | changes a field, even private |
+| `Jogo.PedirDesenho(true/false)` | Bongo Cat stops drawing the screen while idle to save CPU/GPU. Ask `true` to animate something on your own and `false` when you stop. It is counted: every `true` needs a `false` |
 
 ### Harmony
 
-[Harmony](https://harmony.pardeike.net/) roda código seu antes ou depois de
-**qualquer** função de qualquer `.dll` do jogo:
+[Harmony](https://harmony.pardeike.net/) runs your code before or after **any**
+method in any of the game's `.dll`s:
 
 ```csharp
 [HarmonyPatch(typeof(BongoCat.Cat), "Tap")]
-static class MeuPatch
+static class MyPatch
 {
-    static void Postfix() { /* depois da função */ }
-    // static bool Prefix() { return true; }  // antes; return false pula a original
+    static void Postfix() { /* after the method */ }
+    // static bool Prefix() { return true; }  // before; return false skips the original
 }
 ```
 
-Use `typeof(Classe)`. Com o nome em texto (`"BongoCat.Cat"`) o Harmony não acha o tipo.
-Exemplo completo: [`src/Exemplos/ArcoIris.cs`](src/Exemplos/ArcoIris.cs).
+Use `typeof(Class)`. With the name as a string (`"BongoCat.Cat"`) Harmony cannot find the type.
+Full example: [`src/Exemplos/ArcoIris.cs`](src/Exemplos/ArcoIris.cs) (the "Rainbow Cat").
 
-### Bibliotecas
+### Libraries
 
-O mod compila contra:
+A mod compiles against:
 
-| Dll | Onde fica | Pra quê |
+| Dll | Where | What for |
 |---|---|---|
-| `mscorlib.dll` | `BepInEx/libs_completas` | .NET completo (o do jogo vem cortado) |
-| todas as outras de `BongoCat_Data/Managed` | pasta do jogo | `Assembly-CSharp` (código do jogo: `BongoCat.*`), `UnityEngine.*`, `UnityEngine.UI`, `Unity.TextMeshPro`, `DOTween`, `Newtonsoft.Json`... |
-| `BepInEx.dll`, `0Harmony.dll` | `BepInEx/core` | config, log, Harmony |
+| `mscorlib.dll` | `BepInEx/libs_completas` | full .NET (the game's is stripped) |
+| every other dll in `BongoCat_Data/Managed` | game folder | `Assembly-CSharp` (the game's code: `BongoCat.*`), `UnityEngine.*`, `UnityEngine.UI`, `Unity.TextMeshPro`, `DOTween`, `Newtonsoft.Json`... |
+| `BepInEx.dll`, `0Harmony.dll` | `BepInEx/core` | config, logging, Harmony |
 | `PawLoader.dll` | `BepInEx/plugins/PawLoader` | `PawMod`, `Opcoes`, `Jogo` |
 
-**Importante:** a Unity deste jogo vem *cortada* (o build só guarda o que o jogo
-usa). Se o compilador disser que algo "não contém uma definição" (ex.:
-`Color.HSVToRGB`, `Mathf.MoveTowards`, `GUILayout`), essa função não existe no
-jogo. Escreva a sua versão. No `OnGUI` só existem `GUI.Label` e `GUI.Box`; pra
-interface de verdade use uGUI (Canvas + Image + TextMeshProUGUI), que o jogo usa.
+**Important:** this game ships a *stripped* Unity (the build only keeps what the
+game uses). If the compiler says something "does not contain a definition"
+(e.g. `Color.HSVToRGB`, `Mathf.MoveTowards`, `GUILayout`), that function does not
+exist in the game. Write your own. In `OnGUI` only `GUI.Label` and `GUI.Box`
+exist; for real UI use uGUI (Canvas + Image + TextMeshProUGUI), which the game uses.
 
-### Dicas da janela do Bongo Cat
+### Notes about the Bongo Cat window
 
-- A janela é transparente e do tamanho do monitor; fora da interface o clique
-  atravessa pra área de trabalho. Um `Canvas` com `GraphicRaycaster` já é tratado como clicável.
-- O jogo pausa o desenho quando está parado. Pra animar, use `PedirDesenho(true)`.
+- The window is transparent and as big as the monitor; outside the game's UI,
+  clicks pass through to the desktop. A `Canvas` with a `GraphicRaycaster` is already treated as clickable.
+- The game pauses drawing while idle. To animate, use `PedirDesenho(true)`.
 
-## Como funciona por dentro
+## How it works inside
 
-O Bongo Cat usa Unity 6000.2.8 (Mono) com *managed stripping*: `mscorlib`,
-`System` e os módulos da Unity vêm sem tudo que o jogo não usa, e o BepInEx/Harmony
-não rodam assim. O PawLoader:
+Bongo Cat uses Unity 6000.2.8 (Mono) with *managed stripping*: `mscorlib`,
+`System` and the Unity modules ship without everything the game does not use,
+and BepInEx/Harmony cannot run like that. PawLoader:
 
-1. Compila o `mscorlib` do fork de Mono da Unity (`Unity-Technologies/mono`,
-   branch `unity-6000.2-mbe`, perfil `unityjit-win32`), com a mesma versão de
-   corlib do jogo, e põe em `BepInEx/libs_completas` (o Doorstop carrega dali
-   primeiro via `dll_search_path_override`).
-2. Ajusta esse `mscorlib` pra não quebrar os tipos do jogo cortado
+1. Builds `mscorlib` from Unity's Mono fork (`Unity-Technologies/mono`, branch
+   `unity-6000.2-mbe`, profile `unityjit-win32`) with the same corlib version as
+   the game, and puts it in `BepInEx/libs_completas` (Doorstop loads from there
+   first through `dll_search_path_override`).
+2. Patches that `mscorlib` so the game's stripped types keep loading
    (`ferramentas/Fix.cs`, `Fix2.cs`).
-3. Compila `System` e `System.Core` completos, mas renomeados pra
-   `PawLoader.System` e `PawLoader.System.Core`, e reescreve as referências do
-   BepInEx/Harmony/MonoMod/Cecil pra eles (`ferramentas/Rw.cs`, `Fix3.cs`).
-   Assim o jogo continua com as libs dele e o BepInEx usa as completas.
-4. O menu é feito em uGUI + TextMeshPro e copia na hora as imagens, cores e
-   fontes do menu do próprio jogo (`src/Loader/Tema.cs`).
+3. Builds full `System` and `System.Core`, renamed to `PawLoader.System` and
+   `PawLoader.System.Core`, and rewrites the references in BepInEx, Harmony,
+   MonoMod and Cecil to them (`ferramentas/Rw.cs`, `Fix3.cs`). The game keeps its
+   own libraries and BepInEx gets the full ones.
+4. The menu is uGUI + TextMeshPro and copies, at runtime, the images, colors and
+   fonts of the game's own menu (`src/Loader/Tema.cs`).
 
-## Compilar o PawLoader
+## Building PawLoader
 
-No Linux, com Mono (`apt install mono-mcs mono-devel`):
+On Linux with Mono (`apt install mono-mcs mono-devel`):
 
 ```sh
-G=<pasta do jogo>/BongoCat_Data/Managed
-L=<pasta com mscorlib.dll, PawLoader.System*.dll, BepInEx.dll, 0Harmony.dll>
+G=<game folder>/BongoCat_Data/Managed
+L=<folder with mscorlib.dll, PawLoader.System*.dll, BepInEx.dll, 0Harmony.dll>
 python3 -c "from PIL import Image;import struct;im=Image.open('src/Loader/res/icone.png').convert('RGBA');open('icone.raw','wb').write(struct.pack('<ii',*im.size)+im.tobytes())"
 mcs -target:library -nostdlib -noconfig -r:$L/mscorlib.dll -r:$L/PawLoader.System.dll \
   -r:$L/PawLoader.System.Core.dll -r:$L/BepInEx.dll -r:$L/0Harmony.dll \
@@ -222,11 +228,11 @@ mcs -target:library -nostdlib -noconfig -r:$L/mscorlib.dll -r:$L/PawLoader.Syste
   -resource:icone.raw,PawLoader.icone.raw -out:PawLoader.dll src/Loader/*.cs
 ```
 
-O instalador (`src/Instalador`) é WinForms; o conteúdo vai embutido num
-`pacote.bin` feito por `ferramentas/empacotar.py`.
+The installer (`src/Instalador`) is WinForms; its payload is embedded as a
+`pacote.bin` made by `ferramentas/empacotar.py`.
 
-## Licença
+## License
 
-MIT, Daniel Borges. Veja [LICENSE](LICENSE) e [TERCEIROS.md](TERCEIROS.md)
-(BepInEx é LGPL-2.1; Harmony, MonoMod, Cecil e as bibliotecas do Mono são MIT).
-Projeto de fã, não oficial e sem ligação com os criadores do Bongo Cat.
+MIT, Daniel Borges. See [LICENSE](LICENSE) and [TERCEIROS.md](TERCEIROS.md)
+(third-party: BepInEx is LGPL-2.1; Harmony, MonoMod, Cecil and the Mono class libraries are MIT).
+Fan project, unofficial and not affiliated with the makers of Bongo Cat.
