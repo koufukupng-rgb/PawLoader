@@ -9,12 +9,6 @@ mod is one `.dll` file you drop into the game's `mods` folder. In game,
 **Ctrl+Shift+M** opens the PawLoader menu, which looks like Bongo Cat's own menu
 and follows whatever UI theme you have equipped.
 
-> Project rule: mods are only visual. Nothing that touches points, chests/Steam
-> items, leaderboards, or the game's own network and lobbies. That is cheating and
-> can get your Steam account banned. PawLoader never talks to the game's network.
-> Its own **friends room** (below) only shows mod-made effects to friends who also
-> have PawLoader; players without it see nothing different.
-
 ## Install
 
 <p align="center"><img src="docs/instalador.png" width="420" alt="installer"></p>
