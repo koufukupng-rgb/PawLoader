@@ -61,6 +61,12 @@ namespace PawLoader
             Jogo.PedirDesenho(ligar);
         }
 
+        /// <summary>Carrega um PNG/JPG da pasta do mod (mods\NomeDoMod\arquivo.png). Null se não achar.</summary>
+        protected Sprite CarregarImagem(string arquivo)
+        {
+            return Imagens.Carregar(Path.IsPathRooted(arquivo) ? arquivo : Path.Combine(Pasta, arquivo));
+        }
+
         internal bool _ligado;
         internal bool _avisouPronto;
     }

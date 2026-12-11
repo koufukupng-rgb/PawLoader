@@ -4,3 +4,4 @@
 bin/
 obj/
 pacote.bin
+!src/Exemplos/assets/*

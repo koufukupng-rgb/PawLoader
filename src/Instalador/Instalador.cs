@@ -184,7 +184,7 @@ namespace BongoModsInstalador
                         || rel.StartsWith("CriarMod" + Path.DirectorySeparatorChar + "MeuMod", StringComparison.OrdinalIgnoreCase)
                         || rel.EndsWith(".cfg", StringComparison.OrdinalIgnoreCase);
                     // o que é nosso sempre atualiza: o mod de exemplo e o LEIA
-                    if (rel.EndsWith("ArcoIris.dll", StringComparison.OrdinalIgnoreCase) || rel.EndsWith("LEIA.txt", StringComparison.OrdinalIgnoreCase))
+                    if (rel.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) || rel.EndsWith("LEIA.txt", StringComparison.OrdinalIgnoreCase))
                         soSeFaltar = false;
                     // MeuMod.cs da versão antiga não compila mais (era BongoMod): troca pelo novo
                     if (soSeFaltar && rel.EndsWith("MeuMod.cs", StringComparison.OrdinalIgnoreCase) && File.Exists(destino)

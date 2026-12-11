@@ -151,6 +151,31 @@ public override void CriarOpcoes(Opcoes o)
 | `Jogo.MudarCampo(obj, "_nome", valor)` | muda um campo, até privado |
 | `Jogo.PedirDesenho(true/false)` | o Bongo Cat para de desenhar a tela quando está parado, pra gastar menos PC. Peça `true` pra animar algo sozinho e `false` quando parar. É contado: cada `true` precisa de um `false` |
 
+### Acessórios personalizados (imagens suas)
+
+Um mod pode trazer PNG/JPG próprio e desenhar no gato, só na sua tela.
+
+```csharp
+Sprite coroa = CarregarImagem("coroa.png");           // da pasta mods/<NomeDoMod>/
+Acessorio a = Acessorio.Criar(coroa, "Coroa");        // acompanha o gato sozinho
+a.Deslocamento = new Vector2(0, 10);
+a.Escala = 1.2f;
+a.Rotacao = 15f;
+a.NaFrente = true;                                    // false = atrás do gato
+a.Visivel = true;
+a.Remover();
+```
+
+A imagem fica no mesmo lugar e tamanho dos chapéus do jogo, então desenhe igual
+a eles: imagem quadrada com o gato no meio. `Imagens.Carregar(caminho)` carrega
+qualquer arquivo e `Imagens.ListarPngs(pasta)` lista os PNGs.
+Exemplo pronto: **Custom Accessory** ([`src/Exemplos/MeuAcessorio.cs`](src/Exemplos/MeuAcessorio.cs)),
+que já vem instalado: jogue PNGs em `mods/Custom Accessory/` e escolha no menu,
+com barras de posição, tamanho e rotação.
+
+Não use isso pra mostrar item pago do jogo que você não tem: é o tipo de coisa
+que a regra do projeto proíbe.
+
 ### Harmony
 
 [Harmony](https://harmony.pardeike.net/) roda código seu antes ou depois de
@@ -177,7 +202,7 @@ O mod compila contra:
 | `mscorlib.dll` | `BepInEx/libs_completas` | .NET completo (o do jogo vem cortado) |
 | todas as outras de `BongoCat_Data/Managed` | pasta do jogo | `Assembly-CSharp` (código do jogo: `BongoCat.*`), `UnityEngine.*`, `UnityEngine.UI`, `Unity.TextMeshPro`, `DOTween`, `Newtonsoft.Json`... |
 | `BepInEx.dll`, `0Harmony.dll` | `BepInEx/core` | config, log, Harmony |
-| `PawLoader.dll` | `BepInEx/plugins/PawLoader` | `PawMod`, `Opcoes`, `Jogo` |
+| `PawLoader.dll` | `BepInEx/plugins/PawLoader` | `PawMod`, `Opcoes`, `Jogo`, `Acessorio`, `Imagens` |
 
 **Importante:** a Unity deste jogo vem *cortada* (o build só guarda o que o jogo
 usa). Se o compilador disser que algo "não contém uma definição" (ex.:

@@ -153,6 +153,31 @@ public override void CriarOpcoes(Opcoes o)
 | `Jogo.MudarCampo(obj, "_name", value)` | changes a field, even private |
 | `Jogo.PedirDesenho(true/false)` | Bongo Cat stops drawing the screen while idle to save CPU/GPU. Ask `true` to animate something on your own and `false` when you stop. It is counted: every `true` needs a `false` |
 
+### Custom accessories (your own images)
+
+A mod can bring its own PNG/JPG and draw it on the cat, only on your screen.
+
+```csharp
+Sprite crown = CarregarImagem("crown.png");          // "load image" from mods/<ModName>/
+Acessorio a = Acessorio.Criar(crown, "Crown");        // "accessory": follows the cat
+a.Deslocamento = new Vector2(0, 10);                  // offset
+a.Escala = 1.2f;                                      // scale
+a.Rotacao = 15f;                                      // rotation
+a.NaFrente = true;                                    // in front (false = behind the cat)
+a.Visivel = true;                                     // visible
+a.Remover();                                          // remove
+```
+
+The image goes in the same place and size as the game's hats, so draw it like
+them: a square image with the cat in the middle. `Imagens.Carregar(path)` loads
+any file, and `Imagens.ListarPngs(folder)` lists PNGs.
+Ready example: **Custom Accessory** ([`src/Exemplos/MeuAcessorio.cs`](src/Exemplos/MeuAcessorio.cs)),
+already installed: drop PNGs into `mods/Custom Accessory/` and pick them in the menu,
+with sliders for position, size and rotation.
+
+Do not use this to show paid game items you do not own: that is the kind of
+thing the project rule forbids.
+
 ### Harmony
 
 [Harmony](https://harmony.pardeike.net/) runs your code before or after **any**
@@ -179,7 +204,7 @@ A mod compiles against:
 | `mscorlib.dll` | `BepInEx/libs_completas` | full .NET (the game's is stripped) |
 | every other dll in `BongoCat_Data/Managed` | game folder | `Assembly-CSharp` (the game's code: `BongoCat.*`), `UnityEngine.*`, `UnityEngine.UI`, `Unity.TextMeshPro`, `DOTween`, `Newtonsoft.Json`... |
 | `BepInEx.dll`, `0Harmony.dll` | `BepInEx/core` | config, logging, Harmony |
-| `PawLoader.dll` | `BepInEx/plugins/PawLoader` | `PawMod`, `Opcoes`, `Jogo` |
+| `PawLoader.dll` | `BepInEx/plugins/PawLoader` | `PawMod`, `Opcoes`, `Jogo`, `Acessorio`, `Imagens` |
 
 **Important:** this game ships a *stripped* Unity (the build only keeps what the
 game uses). If the compiler says something "does not contain a definition"
