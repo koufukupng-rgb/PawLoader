@@ -35,7 +35,7 @@ namespace PawLoader
     [BepInPlugin(Guid, "PawLoader", Versao)]
     public class Loader : BaseUnityPlugin
     {
-        public const string Guid = "br.daniel.pawloader";
+        public const string Guid = "br.pedroaires.pawloader";
         public const string Versao = "1.1.0";
 
         public static Loader Instancia;

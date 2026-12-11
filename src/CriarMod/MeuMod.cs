@@ -11,7 +11,7 @@ using UnityEngine;
 public class MeuMod : PawMod
 {
     public override string Nome { get { return "Meu Mod"; } }
-    public override string Autor { get { return "Daniel"; } }
+    public override string Autor { get { return "Pedro"; } }
     public override string Versao { get { return "1.0.0"; } }
     public override string Descricao { get { return "Mostra quantas teclas você apertou desde que abriu o jogo."; } }
 

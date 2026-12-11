@@ -70,7 +70,7 @@ using UnityEngine;
 public class MeuMod : PawMod
 {
     public override string Nome { get { return "Meu Mod"; } }
-    public override string Autor { get { return "Daniel"; } }
+    public override string Autor { get { return "Pedro"; } }
     public override string Versao { get { return "1.0.0"; } }
     public override string Descricao { get { return "Conta as teclas."; } }
 
@@ -231,6 +231,6 @@ O instalador (`src/Instalador`) é WinForms; o conteúdo vai embutido num
 
 ## Licença
 
-MIT, Daniel Borges. Veja [LICENSE](LICENSE) e [TERCEIROS.md](TERCEIROS.md)
+MIT, Pedro Aires. Veja [LICENSE](LICENSE) e [TERCEIROS.md](TERCEIROS.md)
 (BepInEx é LGPL-2.1; Harmony, MonoMod, Cecil e as bibliotecas do Mono são MIT).
 Projeto de fã, não oficial e sem ligação com os criadores do Bongo Cat.

@@ -231,7 +231,7 @@ namespace BongoModsInstalador
         {
             try
             {
-                string cfg = Path.Combine(Jogo, PastaBep, "config", "br.daniel.pawloader.cfg");
+                string cfg = Path.Combine(Jogo, PastaBep, "config", "br.pedroaires.pawloader.cfg");
                 string linha = "Idioma = " + (Pt ? "pt" : "en");
                 if (!File.Exists(cfg)) { File.WriteAllText(cfg, "[Menu]\r\n\r\n" + linha + "\r\n"); return; }
                 string txt = File.ReadAllText(cfg);

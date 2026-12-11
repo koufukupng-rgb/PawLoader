@@ -233,6 +233,6 @@ The installer (`src/Instalador`) is WinForms; its payload is embedded as a
 
 ## License
 
-MIT, Daniel Borges. See [LICENSE](LICENSE) and [TERCEIROS.md](TERCEIROS.md)
+MIT, Pedro Aires. See [LICENSE](LICENSE) and [TERCEIROS.md](TERCEIROS.md)
 (third-party: BepInEx is LGPL-2.1; Harmony, MonoMod, Cecil and the Mono class libraries are MIT).
 Fan project, unofficial and not affiliated with the makers of Bongo Cat.

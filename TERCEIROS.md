@@ -1,6 +1,6 @@
 # Coisas de terceiros
 
-O código do PawLoader (pasta `src`) é MIT, de Daniel Borges (veja `LICENSE`).
+O código do PawLoader (pasta `src`) é MIT, de Pedro Aires (veja `LICENSE`).
 O instalador também leva coisas de outros projetos, cada uma com a licença dela:
 
 | O quê | De onde | Licença |
