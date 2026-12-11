@@ -36,7 +36,7 @@ namespace PawLoader
     public class Loader : BaseUnityPlugin
     {
         public const string Guid = "br.pedroaires.pawloader";
-        public const string Versao = "1.2.0";
+        public const string Versao = "1.3.0";
 
         public static Loader Instancia;
         public static readonly List<InfoMod> Mods = new List<InfoMod>();
@@ -50,6 +50,8 @@ namespace PawLoader
         internal ConfigEntry<string> CfgIdioma;
         internal ConfigEntry<bool> CfgSala;
         internal ConfigEntry<string> CfgServidores;
+        internal ConfigEntry<string> CfgEscondidos;
+        internal ConfigEntry<bool> CfgTexturasSala;
 
         static readonly HashSet<string> _carregados = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         static HashSet<string> _desligados = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -72,6 +74,10 @@ namespace PawLoader
                 "Friends room: show and share mod effects with friends in your Bongo Cat lobby who also have PawLoader. / Sala com os amigos.");
             CfgServidores = Config.Bind("Sala", "Servidores", "broker.emqx.io:1883, broker.hivemq.com:1883, test.mosquitto.org:1883",
                 "MQTT servers for the friends room, in order (everyone in the room must use the same list). Everything is encrypted with the lobby key.");
+            CfgEscondidos = Config.Bind("Sala", "Escondidos", "",
+                "Steam IDs whose mod effects you hid in the Friends tab. / Quem você escondeu na aba Amigos.");
+            CfgTexturasSala = Config.Bind("Sala", "MandarTexturas", true,
+                "Send your custom textures (assets folder) for your own cat to friends in the room.");
             PastaMods = Path.Combine(Paths.GameRootPath, "mods");
             PastaConfig = Path.Combine(PastaMods, "config");
             Directory.CreateDirectory(PastaMods);

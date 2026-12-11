@@ -3,6 +3,8 @@
 // Desenhe como os chapéus do jogo: imagem quadrada, gato no meio. Depois ajuste no menu.
 // Sala com os amigos: quem está no seu lobby e tem o PawLoader vê o seu acessório no seu gato,
 // e você vê o deles (Compartilhar / AoMudarAmigo). Quem não tem o PawLoader não vê nada.
+// A posição fica salva POR SKIN (cada modelo de gato tem a cabeça num lugar), em posicoes.txt.
+// "Mover com o mouse": arraste o acessório no gato, rodinha = tamanho, Shift+rodinha = girar.
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -14,7 +16,7 @@ public class MeuAcessorio : PawMod
 {
     public override string Nome { get { return "Custom Accessory"; } }
     public override string Autor { get { return "Pedro"; } }
-    public override string Versao { get { return "1.1.0"; } }
+    public override string Versao { get { return "1.2.0"; } }
     public override string Descricao
     {
         get { return Txt.L("Your own PNG on the cat. Put images in mods\\Custom Accessory. Friends with PawLoader in your lobby see it too.", "Seu PNG no gato. Coloque imagens em mods\\Custom Accessory. Amigos com PawLoader no seu lobby também veem."); }
@@ -28,6 +30,55 @@ public class MeuAcessorio : PawMod
     readonly Dictionary<string, Acessorio> _dosAmigos = new Dictionary<string, Acessorio>();
     string _posicaoEnviada;
 
+    // posição de cada skin (a padrão vem do .cfg)
+    class Pos { public float X, Y, Escala = 1f, Rotacao; public bool NaFrente = true; }
+    readonly Dictionary<string, Pos> _porSkin = new Dictionary<string, Pos>();
+    string _skin = "Cat";
+    bool _mover;
+    float _salvarEm = -1f;
+    string ArquivoPosicoes { get { return Path.Combine(Pasta, "posicoes.txt"); } }
+
+    Pos Padrao()
+    {
+        return new Pos { X = _x.Value, Y = _y.Value, Escala = _escala.Value, Rotacao = _rotacao.Value, NaFrente = _naFrente.Value };
+    }
+
+    /// <summary>Posição da skin atual (a padrão, se essa skin ainda não tem uma).</summary>
+    Pos Atual()
+    {
+        Pos p;
+        return _porSkin.TryGetValue(_skin, out p) ? p : Padrao();
+    }
+
+    /// <summary>Pra mudar: cria a posição desta skin (copiando a atual) e marca pra salvar.</summary>
+    Pos Editar()
+    {
+        Pos p;
+        if (!_porSkin.TryGetValue(_skin, out p)) { p = Padrao(); _porSkin[_skin] = p; }
+        _salvarEm = Time.unscaledTime + 1f;
+        return p;
+    }
+
+    void LerPosicoes()
+    {
+        _porSkin.Clear();
+        if (!File.Exists(ArquivoPosicoes)) return;
+        foreach (var linha in File.ReadAllLines(ArquivoPosicoes))
+        {
+            var c = linha.Split('|');
+            if (c.Length < 6 || c[0].Trim().Length == 0 || c[0].StartsWith("#")) continue;
+            _porSkin[c[0].Trim()] = new Pos { X = L(c, 1, 0), Y = L(c, 2, 0), Escala = L(c, 3, 1), Rotacao = L(c, 4, 0), NaFrente = c[5].Trim() != "0" };
+        }
+    }
+
+    void SalvarPosicoes()
+    {
+        var l = new List<string> { "# skin|x|y|tamanho|rotacao|na frente (1/0)" };
+        foreach (var par in _porSkin)
+            l.Add(par.Key + "|" + F(par.Value.X) + "|" + F(par.Value.Y) + "|" + F(par.Value.Escala) + "|" + F(par.Value.Rotacao) + "|" + (par.Value.NaFrente ? "1" : "0"));
+        try { File.WriteAllLines(ArquivoPosicoes, l.ToArray()); } catch (System.Exception e) { Log.LogWarning(e.Message); }
+    }
+
     public override void AoCarregar()
     {
         _arquivo = Config.Bind("Acessorio", "Arquivo", "coroa.png", "Nome do PNG dentro da pasta do mod.");
@@ -38,6 +89,7 @@ public class MeuAcessorio : PawMod
         _naFrente = Config.Bind("Acessorio", "NaFrente", true, "true = na frente, false = atrás do gato.");
         Directory.CreateDirectory(Pasta);
         ListarPngs();
+        LerPosicoes();
     }
 
     void ListarPngs()
@@ -51,12 +103,21 @@ public class MeuAcessorio : PawMod
     {
         if (_acessorio == null) _acessorio = Acessorio.Criar(null, "MeuAcessorio");
         _acessorio.gameObject.SetActive(true);
+        _acessorio.AoMover = () =>
+        {
+            // o mouse mexeu: guarda na posição desta skin
+            var p = Editar();
+            p.X = _acessorio.Deslocamento.x; p.Y = _acessorio.Deslocamento.y;
+            p.Escala = _acessorio.Escala; p.Rotacao = _acessorio.Rotacao;
+        };
         TrocarImagem();
     }
 
     public override void AoDesligar()
     {
-        if (_acessorio != null) _acessorio.gameObject.SetActive(false);
+        if (_acessorio != null) { _acessorio.PodeArrastar = false; _acessorio.gameObject.SetActive(false); }
+        _mover = false;
+        if (_salvarEm > 0) { _salvarEm = -1f; SalvarPosicoes(); }
         foreach (var a in _dosAmigos.Values) if (a != null) a.Remover();
         _dosAmigos.Clear();
         _posicaoEnviada = null;
@@ -112,13 +173,20 @@ public class MeuAcessorio : PawMod
     void Update()
     {
         if (_acessorio == null) return;
-        _acessorio.Deslocamento = new Vector2(_x.Value, _y.Value);
-        _acessorio.Escala = _escala.Value;
-        _acessorio.Rotacao = _rotacao.Value;
-        _acessorio.NaFrente = _naFrente.Value;
+        string skin = Jogo.Skin(Jogo.Gato);
+        if (skin != null) _skin = skin;
+        if (_salvarEm > 0 && Time.unscaledTime > _salvarEm) { _salvarEm = -1f; SalvarPosicoes(); }
+
+        var p = Atual();
+        _acessorio.Deslocamento = new Vector2(p.X, p.Y);
+        _acessorio.Escala = p.Escala;
+        _acessorio.Rotacao = p.Rotacao;
+        _acessorio.NaFrente = p.NaFrente;
+        // pra arrastar, ele precisa estar na frente do gato
+        _acessorio.PodeArrastar = _mover && p.NaFrente;
 
         // posição vai junto pra sala (só manda quando muda)
-        string pos = F(_x.Value) + ";" + F(_y.Value) + ";" + F(_escala.Value) + ";" + F(_rotacao.Value) + ";" + (_naFrente.Value ? "1" : "0");
+        string pos = F(p.X) + ";" + F(p.Y) + ";" + F(p.Escala) + ";" + F(p.Rotacao) + ";" + (p.NaFrente ? "1" : "0");
         if (pos != _posicaoEnviada) { _posicaoEnviada = pos; Compartilhar("pos", pos); }
     }
 
@@ -130,17 +198,33 @@ public class MeuAcessorio : PawMod
             o.Escolha(Txt.L("Image", "Imagem"), _pngs,
                 () => System.Array.IndexOf(_pngs, _arquivo.Value),
                 i => { _arquivo.Value = _pngs[i]; TrocarImagem(); });
-        o.Barra(_x, -150f, 150f, Txt.L("Left / right", "Esquerda / direita"), 0);
-        o.Barra(_y, -150f, 150f, Txt.L("Down / up", "Baixo / cima"), 0);
-        o.Barra(_escala, 0.2f, 3f, Txt.L("Size", "Tamanho"), 2);
-        o.Barra(_rotacao, -180f, 180f, Txt.L("Rotation", "Rotação"), 0);
-        o.Chave(Txt.L("In front of the cat", "Na frente do gato"), () => _naFrente.Value, v => _naFrente.Value = v);
+        o.Chave(Txt.L("Move with the mouse (wheel = size, Shift+wheel = rotate)", "Mover com o mouse (rodinha = tamanho, Shift+rodinha = girar)"),
+            () => _mover, v => _mover = v);
+        var info = Ui.Novo("Skin", o.Pai).gameObject.AddComponent<UiAtualizar>();
+        o.Texto("");
+        var txt = o.Pai.GetChild(o.Pai.childCount - 1).GetComponent<TMPro.TextMeshProUGUI>();
+        info.Acao = () =>
+        {
+            string t = Txt.L("Position saved for the skin: ", "Posição salva pra skin: ") + _skin + (_porSkin.ContainsKey(_skin) ? "" : Txt.L(" (using the default)", " (usando a padrão)"));
+            if (txt != null && txt.text != t) txt.text = t;
+        };
+        o.Barra(Txt.L("Left / right", "Esquerda / direita"), -150f, 150f, () => Atual().X, v => Editar().X = v, 0);
+        o.Barra(Txt.L("Down / up", "Baixo / cima"), -150f, 150f, () => Atual().Y, v => Editar().Y = v, 0);
+        o.Barra(Txt.L("Size", "Tamanho"), 0.2f, 3f, () => Atual().Escala, v => Editar().Escala = v, 2);
+        o.Barra(Txt.L("Rotation", "Rotação"), -180f, 180f, () => Atual().Rotacao, v => Editar().Rotacao = v, 0);
+        o.Chave(Txt.L("In front of the cat", "Na frente do gato"), () => Atual().NaFrente, v => Editar().NaFrente = v);
         o.Botao(Txt.L("Reload images", "Recarregar imagens"), () =>
         {
             foreach (var p in Imagens.ListarPngs(Pasta)) Imagens.Esquecer(p);
             ListarPngs();
             TrocarImagem();
         });
-        o.Botao(Txt.L("Reset position", "Voltar pro lugar"), () => { _x.Value = 0; _y.Value = 0; _escala.Value = 1; _rotacao.Value = 0; });
+        o.Botao(Txt.L("Use this position on every skin", "Usar esta posição em todas as skins"), () =>
+        {
+            var p = Atual();
+            _x.Value = p.X; _y.Value = p.Y; _escala.Value = p.Escala; _rotacao.Value = p.Rotacao; _naFrente.Value = p.NaFrente;
+            _porSkin.Clear(); SalvarPosicoes();
+        });
+        o.Botao(Txt.L("Reset position of this skin", "Voltar pro lugar (esta skin)"), () => { _porSkin.Remove(_skin); SalvarPosicoes(); });
     }
 }

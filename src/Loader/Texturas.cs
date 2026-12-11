@@ -61,9 +61,36 @@ namespace PawLoader
         }
 
         /// <summary>Devolve o sprite que deve aparecer no lugar deste (ele mesmo se não tem PNG na pasta assets).</summary>
+        internal static readonly HashSet<Sprite> NaoTrocar = new HashSet<Sprite>();
+
+        /// <summary>Sprite original de uma troca (ou ele mesmo).</summary>
+        internal static Sprite Original(Sprite s)
+        {
+            Sprite o;
+            return s != null && _volta.TryGetValue(s, out o) ? o : s;
+        }
+
+        internal static string ArquivoDe(string nomeSprite)
+        {
+            string a;
+            return nomeSprite != null && _arquivos.TryGetValue(nomeSprite, out a) ? a : null;
+        }
+
+        /// <summary>Sprite novo com a mesma geometria do original (tamanho na tela e ponto de apoio).</summary>
+        internal static Sprite ComoOriginal(Sprite orig, Texture2D tex)
+        {
+            Rect r = orig.rect;
+            float fator = r.width > 0 ? tex.width / r.width : 1f;
+            Vector2 pivo = new Vector2(r.width > 0 ? orig.pivot.x / r.width : 0.5f, r.height > 0 ? orig.pivot.y / r.height : 0.5f);
+            var s = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), pivo, orig.pixelsPerUnit * fator, 0, SpriteMeshType.FullRect, orig.border * fator);
+            s.name = orig.name;
+            s.hideFlags = HideFlags.HideAndDontSave;
+            return s;
+        }
+
         public static Sprite Trocar(Sprite s)
         {
-            if (s == null || _volta.ContainsKey(s)) return s;
+            if (s == null || _volta.ContainsKey(s) || NaoTrocar.Contains(s)) return s;
             Sprite nova;
             if (_troca.TryGetValue(s, out nova)) return nova ?? s;
             string arq;
@@ -78,21 +105,12 @@ namespace PawLoader
         {
             try
             {
-                var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-                tex.hideFlags = HideFlags.HideAndDontSave;
-                if (!ImageConversion.LoadImage(tex, File.ReadAllBytes(arq), false)) { Loader.L.LogWarning("assets: PNG inválido " + arq); return null; }
+                var tex = Imagens.Abrir(File.ReadAllBytes(arq), Path.GetFileName(arq), Imagens.MaxLado);
+                if (tex == null) return null;
                 tex.filterMode = orig.texture != null ? orig.texture.filterMode : FilterMode.Bilinear;
                 tex.name = orig.name;
                 _texturas.Add(tex);
-                // mantém o mesmo tamanho na tela e o mesmo ponto de apoio, mesmo se o PNG tiver outra resolução
-                Rect r = orig.rect;
-                float fator = r.width > 0 ? tex.width / r.width : 1f;
-                Vector2 pivo = new Vector2(r.width > 0 ? orig.pivot.x / r.width : 0.5f, r.height > 0 ? orig.pivot.y / r.height : 0.5f);
-                Vector4 borda = orig.border * fator;
-                var s = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), pivo, orig.pixelsPerUnit * fator, 0, SpriteMeshType.FullRect, borda);
-                s.name = orig.name;
-                s.hideFlags = HideFlags.HideAndDontSave;
-                return s;
+                return ComoOriginal(orig, tex);
             }
             catch (Exception e) { Loader.L.LogWarning("assets: " + arq + ": " + e.Message); return null; }
         }
@@ -105,6 +123,7 @@ namespace PawLoader
             {
                 string ass = Assinatura();
                 if (ass != _assinatura) { _assinatura = ass; Recarregar(); }
+                TexturasSala.Enviar();
             }
             catch (Exception e) { Loader.L.LogWarning("assets: " + e.Message); _proxima = Time.unscaledTime + 10f; }
         }
@@ -239,7 +258,7 @@ namespace PawLoader
         /// Tira "foto" de um sprite com uma câmera escondida (o Graphics.Blit vem cortado neste jogo).
         /// Renderiza 2 vezes (fundo preto e branco) pra descobrir a transparência certa.
         /// </summary>
-        class Fotografo
+        internal class Fotografo
         {
             const int Camada = 31;
             readonly GameObject _raiz;
@@ -303,6 +322,36 @@ namespace PawLoader
                     var png = ImageConversion.EncodeToPNG(saida);
                     UnityEngine.Object.Destroy(saida);
                     return png;
+                }
+                finally
+                {
+                    _cam.targetTexture = null;
+                    RenderTexture.active = antes;
+                    UnityEngine.Object.Destroy(rt);
+                }
+            }
+
+            /// <summary>Imagem pequena (lado x lado) do sprite, pra comparar parecido/diferente.</summary>
+            public Color32[] Miniatura(Sprite s, int lado)
+            {
+                _img.sprite = s;
+                _img.type = Image.Type.Simple;
+                _img.preserveAspect = false;
+                var rt = new RenderTexture(lado, lado, 24, RenderTextureFormat.ARGB32);
+                var antes = RenderTexture.active;
+                try
+                {
+                    _cam.targetTexture = rt;
+                    var preto = Foto(rt, lado, lado, new Color(0, 0, 0, 0));
+                    var branco = Foto(rt, lado, lado, new Color(1, 1, 1, 0));
+                    var px = new Color32[lado * lado];
+                    for (int i = 0; i < px.Length; i++)
+                    {
+                        Color32 p = preto[i], b = branco[i];
+                        int a = 255 - Mathf.Clamp(((b.r - p.r) + (b.g - p.g) + (b.b - p.b)) / 3, 0, 255);
+                        px[i] = new Color32(p.r, p.g, p.b, (byte)a); // cor já multiplicada pela transparência
+                    }
+                    return px;
                 }
                 finally
                 {

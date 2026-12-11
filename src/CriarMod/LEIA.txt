@@ -77,6 +77,10 @@ Imagens e acessórios
   a.Deslocamento = new Vector2(0, 20); a.Escala = 1.2f; a.Rotacao = 10;
   a.NaFrente = true;  a.Visivel = true;  a.Remover();
   a.Gato = amigo.Gato;                          // põe no gato de um amigo da sala
+  a.PodeArrastar = true;                        // arrastar com o mouse (rodinha = tamanho)
+  a.AoMover = () => { ...salve a.Deslocamento/a.Escala... };
+  Jogo.Skin(Jogo.Gato)                          // skin atual ("Cat", "Alien"...), pra salvar por skin
+  Imagens grandes são reduzidas sozinhas (máx. 1024 px, 8 MB; pra sala 512 px e 512 KB).
   Exemplo completo: Exemplo\MeuAcessorio.cs
 
 Sala com os amigos (aba Amigos do menu)

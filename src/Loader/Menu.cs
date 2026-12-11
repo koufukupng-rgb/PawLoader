@@ -715,6 +715,10 @@ namespace PawLoader
             var lat = sentinela.gameObject.AddComponent<UiAtualizar>();
             lat.Acao = () => AtualizarMembros(sentinela);
 
+            o.Texto(Txt.L("Someone making lag? \"Hide\" turns off their mod effects on your screen.", "Alguém fazendo lag? \"Esconder\" desliga os efeitos de mod dele na sua tela."));
+            o.Chave(Txt.L("Send my custom textures (assets folder)", "Mandar minhas texturas (pasta assets)"),
+                () => Loader.Instancia.CfgTexturasSala.Value, v => Loader.Instancia.CfgTexturasSala.Value = v);
+
             o = Secao(cont, Txt.L("How it works", "Como funciona"));
             o.Texto(Txt.L("1. Each friend installs PawLoader (the same .exe) and keeps the same mods turned on.",
                           "1. Cada amigo instala o PawLoader (o mesmo .exe) e deixa os mesmos mods ligados."));
@@ -722,6 +726,8 @@ namespace PawLoader
                           "2. Entrem no mesmo lobby do multiplayer do Bongo Cat, como sempre. A sala conecta sozinha, sem código."));
             o.Texto(Txt.L("3. Your accessory and effects show on your cat on their screen, and theirs on yours.",
                           "3. Seu acessório e efeitos aparecem no seu gato na tela deles, e os deles na sua."));
+            o.Texto(Txt.L("Limits so nobody lags the room: images up to 512 px and 512 KB (bigger ones are shrunk before sending), 8 images per person.",
+                          "Limites pra ninguém travar a sala: imagens até 512 px e 512 KB (as maiores são reduzidas antes de mandar), 8 imagens por pessoa."));
             o.Texto(Txt.L("Only people with PawLoader see it. It does not go through the game's network and never shares game items: only what the mods make.",
                           "Só quem tem PawLoader vê. Não passa pela rede do jogo e nunca compartilha itens do jogo: só o que os mods fazem."));
         }
@@ -748,8 +754,17 @@ namespace PawLoader
                 n.textWrappingMode = TextWrappingModes.NoWrap;
                 n.overflowMode = TextOverflowModes.Ellipsis;
                 Ui.Tam(n, -1, -1, 1);
-                var t = Tema.Escrever(linha, m.TemPawLoader ? "PawLoader" : Txt.L("no PawLoader", "sem PawLoader"), Tema.Pequeno, 10, TextAlignmentOptions.Right);
-                if (!m.TemPawLoader) t.alpha = 0.6f;
+                if (m.TemPawLoader || m.Escondido)
+                {
+                    string sid = m.SteamId; bool esc = m.Escondido;
+                    var b = Ui.Botao(linha, esc ? Txt.L("Show", "Mostrar") : Txt.L("Hide", "Esconder"), () => Sala.Esconder(sid, !esc), false, 20, 10);
+                    Ui.Tam(b, 70, 20);
+                }
+                else
+                {
+                    var t = Tema.Escrever(linha, Txt.L("no PawLoader", "sem PawLoader"), Tema.Pequeno, 10, TextAlignmentOptions.Right);
+                    t.alpha = 0.6f;
+                }
             }
         }
 

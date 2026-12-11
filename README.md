@@ -17,6 +17,8 @@ and follows whatever UI theme you have equipped.
 
 ## Install
 
+<p align="center"><img src="docs/instalador.png" width="420" alt="installer"></p>
+
 1. Download `PawLoader.exe` from the **Releases** tab.
 2. Run it and click **Install / Update**. It finds Bongo Cat through Steam by itself.
    If Windows says it "protected your PC": *More info > Run anyway*.
@@ -60,7 +62,12 @@ other's mod effects (for example the Custom Accessory and the Rainbow Cat).
 3. That's it: the room connects by itself, no code to type. The **Friends** tab in the menu shows who has PawLoader.
 
 Everyone needs the same mods turned on, because each friend's own mod draws the
-effect. How it works: PawLoader uses its own channel (public MQTT servers, listed
+effect. Your custom textures (the `assets` folder) for your own cat also show up
+for friends; textures that look like another game skin stay only on your screen,
+so nobody shows up with a paid skin they don't own. Anti-lag: images are shrunk to
+512 px / 512 KB before sending, at most 8 images per person, everything received is
+checked before it is opened, a friend who floods updates is ignored for a while, and
+the **Hide** button next to a name turns off that person's effects for you. How it works: PawLoader uses its own channel (public MQTT servers, listed
 in `BepInEx/config/br.pedroaires.pawloader.cfg`, section `Sala`). The room and
 its encryption key come from the lobby you are in, so only people in that lobby
 can read it, and everything is AES-encrypted before it leaves your PC. Nothing
@@ -80,7 +87,7 @@ and it replaces that sprite, only on your screen. The default cat is
 - Subfolders work (`assets/MyPack/CatLeft.png`). PawLoader checks the folder every
   2 seconds, so you can edit with the game open. Delete the PNG to undo.
 - A PNG with a different resolution keeps the same size on screen.
-- Custom textures are never sent to anyone.
+- Bigger images are shrunk to 1024 px; files over 8 MB are refused (with a notice).
 
 ## Making a mod
 
@@ -204,9 +211,12 @@ a.Remover();                                          // remove
 The image goes in the same place and size as the game's hats, so draw it like
 them: a square image with the cat in the middle. `Imagens.Carregar(path)` loads
 any file, and `Imagens.ListarPngs(folder)` lists PNGs.
+`a.PodeArrastar = true` lets you drag it with the mouse (wheel = size, Shift+wheel = rotate),
+and `Jogo.Skin(Jogo.Gato)` tells which skin the cat is wearing, so you can save a position per skin.
 Ready example: **Custom Accessory** ([`src/Exemplos/MeuAcessorio.cs`](src/Exemplos/MeuAcessorio.cs)),
 already installed: drop PNGs into `mods/Custom Accessory/` and pick them in the menu,
-with sliders for position, size and rotation.
+with sliders for position, size and rotation, or "Move with the mouse". The position
+is saved per skin (`mods/Custom Accessory/posicoes.txt`), because every cat model has its head in a different place.
 
 Do not use this to show paid game items you do not own: that is the kind of
 thing the project rule forbids.

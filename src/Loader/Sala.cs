@@ -54,7 +54,7 @@ namespace PawLoader
         static readonly HashSet<string> _ruins = new HashSet<string>();
 
         /// <summary>Quem está no lobby com você (com e sem PawLoader), pro menu.</summary>
-        public struct Membro { public string Nome; public bool TemPawLoader; }
+        public struct Membro { public string Nome; public bool TemPawLoader; public string SteamId; public bool Escondido; }
         static readonly List<Membro> _membros = new List<Membro>();
         public static IList<Membro> Membros { get { return _membros; } }
         public static int VersaoMembros { get; private set; }
@@ -114,8 +114,14 @@ namespace PawLoader
         {
             erro = null;
             if (!File.Exists(arquivo)) { erro = Txt.L("File not found: ", "Arquivo não encontrado: ") + arquivo; return null; }
-            var bytes = File.ReadAllBytes(arquivo);
-            if (bytes.Length > ImagemMaxBytes) { erro = Txt.L("Image too big to share (max 512 KB): ", "Imagem grande demais pra compartilhar (máx. 512 KB): ") + Path.GetFileName(arquivo); return null; }
+            var bytes = Imagens.PngParaSala(arquivo); // reduz pra 512 px / 512 KB se precisar
+            if (bytes == null) { erro = Imagens.UltimoAviso ?? arquivo; return null; }
+            return RegistrarBytes(bytes);
+        }
+
+        internal static string RegistrarBytes(byte[] bytes)
+        {
+            if (_minhasImagens.Count >= 32) _minhasImagens.Clear(); // as antigas que ninguém usa mais
             string sha = Cofre.Hex(Sha(bytes), 16);
             _minhasImagens[sha] = bytes;
             return "img:" + sha;
@@ -218,6 +224,7 @@ namespace PawLoader
         {
             if (_mqtt != null) { var q = _mqtt; _mqtt = null; try { q.Parar(); } catch { } }
             _lobby = null; _meuSteam = null;
+            _steamDoId.Clear(); _ritmo.Clear();
             foreach (var a in new List<Amigo>(_lista)) RemoverAmigo(a.Id);
             _chegando.Clear(); _pedidas.Clear();
             if (_membros.Count > 0) { _membros.Clear(); VersaoMembros++; }
@@ -241,10 +248,11 @@ namespace PawLoader
                         string nome = null;
                         try { nome = par.Key.Name; } catch { }
                         string id = IdDe(sid);
+                        _steamDoId[id] = sid;
                         bool oculto = false;
                         try { oculto = inst.IsHidden; } catch { }
                         vistos[id] = new KeyValuePair<string, BongoCat.Cat>(nome, oculto ? null : inst.cat);
-                        nomes.Add(new Membro { Nome = nome ?? "?", TemPawLoader = _amigos.ContainsKey(id) });
+                        nomes.Add(new Membro { Nome = nome ?? "?", TemPawLoader = _amigos.ContainsKey(id), SteamId = sid, Escondido = Escondidos.Contains(sid) });
                     }
                 }
                 catch (Exception e) { Loader.L.LogWarning("Sala (gatos): " + e.Message); }
@@ -264,7 +272,7 @@ namespace PawLoader
             nomes.Sort((x, y) => string.Compare(x.Nome, y.Nome, StringComparison.OrdinalIgnoreCase));
             bool diferente = nomes.Count != _membros.Count;
             for (int i = 0; !diferente && i < nomes.Count; i++)
-                diferente = nomes[i].Nome != _membros[i].Nome || nomes[i].TemPawLoader != _membros[i].TemPawLoader;
+                diferente = nomes[i].Nome != _membros[i].Nome || nomes[i].TemPawLoader != _membros[i].TemPawLoader || nomes[i].Escondido != _membros[i].Escondido;
             if (diferente) { _membros.Clear(); _membros.AddRange(nomes); VersaoMembros++; }
         }
 
@@ -310,9 +318,26 @@ namespace PawLoader
             return ms.ToArray();
         }
 
+        // anti-lag: cada amigo manda no máximo 12 atualizações a cada 5 s; passou disso, fica 15 s ignorado
+        static readonly Dictionary<string, float[]> _ritmo = new Dictionary<string, float[]>();
+        static bool Exagerou(string id)
+        {
+            float agora = Time.unscaledTime;
+            float[] r;
+            if (!_ritmo.TryGetValue(id, out r)) { r = new float[3]; _ritmo[id] = r; } // [início da janela, contagem, bloqueado até]
+            if (agora < r[2]) return true;
+            if (agora - r[0] > 5f) { r[0] = agora; r[1] = 0; }
+            if (++r[1] > 12) { r[2] = agora + 15f; Loader.L.LogWarning("Sala: um amigo mandou atualizações demais, ignorando por 15 s."); return true; }
+            return false;
+        }
+
+        public const int MaxImagensPorAmigo = 8;
+
         static void LerEstado(string id, byte[] d)
         {
+            if (Escondido(id) || Exagerou(id)) return;
             var novos = new Dictionary<string, string>();
+            int imgs = 0;
             try
             {
                 var r = new BinaryReader(new MemoryStream(d));
@@ -324,6 +349,7 @@ namespace PawLoader
                 {
                     string k = r.ReadString(), v = r.ReadString();
                     if (v.Length > 2000) v = v.Substring(0, 2000);
+                    if (v.StartsWith("img:") && ++imgs > MaxImagensPorAmigo) continue; // limite de imagens por pessoa
                     novos[k] = v;
                 }
             }
@@ -343,6 +369,40 @@ namespace PawLoader
             Avisar(a, false);
         }
 
+        // ---------------- esconder amigo ----------------
+        static readonly Dictionary<string, string> _steamDoId = new Dictionary<string, string>();
+        static HashSet<string> _escondidos;
+
+        static HashSet<string> Escondidos
+        {
+            get
+            {
+                if (_escondidos == null)
+                {
+                    _escondidos = new HashSet<string>();
+                    foreach (var x in Loader.Instancia.CfgEscondidos.Value.Split(',')) if (x.Trim().Length > 0) _escondidos.Add(x.Trim());
+                }
+                return _escondidos;
+            }
+        }
+
+        static bool Escondido(string id)
+        {
+            string sid;
+            return _steamDoId.TryGetValue(id, out sid) && Escondidos.Contains(sid);
+        }
+
+        /// <summary>Esconde (ou mostra de novo) os efeitos de mod de alguém do lobby. Fica salvo.</summary>
+        public static void Esconder(string steamId, bool esconder)
+        {
+            if (string.IsNullOrEmpty(steamId)) return;
+            if (esconder) Escondidos.Add(steamId); else Escondidos.Remove(steamId);
+            Loader.Instancia.CfgEscondidos.Value = string.Join(",", new List<string>(Escondidos).ToArray());
+            if (esconder && _lobby != null) RemoverAmigo(IdDe(steamId));
+            if (!esconder && _mqtt != null) Sair(); // reconecta pra receber de novo o que ele já tinha mandado
+            _proximaChecagem = 0f;
+        }
+
         static void RemoverAmigo(string id)
         {
             Amigo a;
@@ -355,6 +415,8 @@ namespace PawLoader
 
         static void Avisar(Amigo a, bool saiu)
         {
+            try { if (saiu) TexturasSala.AoSairAmigo(a); else TexturasSala.AoMudarAmigo(a); }
+            catch (Exception e) { Loader.L.LogError("Sala (texturas): " + e); }
             foreach (var info in Loader.Mods)
             {
                 var mod = info.Mod;
@@ -421,9 +483,12 @@ namespace PawLoader
             foreach (var p in partes) tudo.Write(p, 0, p.Length);
             var bytes = tudo.ToArray();
             if (Cofre.Hex(Sha(bytes), 16) != sha) { _ruins.Add(sha); return; }
+            int pw, ph;
+            // valida ANTES de abrir: só PNG, até 1024 px de lado, e no máximo 64 imagens guardadas
+            if (!Imagens.TamanhoPng(bytes, out pw, out ph) || pw > 1024 || ph > 1024 || _imagens.Count >= 64) { _ruins.Add(sha); return; }
             var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
             tex.hideFlags = HideFlags.HideAndDontSave;
-            if (!ImageConversion.LoadImage(tex, bytes, false) || tex.width > 2048 || tex.height > 2048)
+            if (!ImageConversion.LoadImage(tex, bytes, false) || tex.width > 1024 || tex.height > 1024)
             {
                 UnityEngine.Object.Destroy(tex);
                 _ruins.Add(sha);

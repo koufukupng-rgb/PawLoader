@@ -17,6 +17,8 @@ tema de interface que você estiver usando.
 
 ## Instalar
 
+<p align="center"><img src="docs/instalador.png" width="420" alt="installer"></p>
+
 1. Baixe o `PawLoader.exe` na aba **Releases**.
 2. Rode e clique em **Instalar / Atualizar** (ele acha o Bongo Cat sozinho pela Steam).
    Se o Windows avisar "protegeu o computador": *Mais informações > Executar assim mesmo*.
@@ -60,7 +62,12 @@ os efeitos de mod uns dos outros (por exemplo o Custom Accessory e o Rainbow Cat
 3. Pronto: a sala conecta sozinha, sem código. A aba **Amigos** do menu mostra quem tem PawLoader.
 
 Todo mundo precisa ter os mesmos mods ligados, porque é o mod de cada um que
-desenha o efeito. Por dentro: o PawLoader usa um canal próprio (servidores MQTT
+desenha o efeito. As suas texturas personalizadas (pasta `assets`) do seu gato também
+aparecem pros amigos; textura que parece outra skin do jogo fica só na sua tela, pra
+ninguém aparecer com skin paga que não tem. Anti-lag: imagens reduzidas pra 512 px /
+512 KB antes de mandar, no máximo 8 por pessoa, tudo que chega é conferido antes de
+abrir, quem manda atualização demais fica ignorado um tempo, e o botão **Esconder** do
+lado do nome desliga os efeitos daquela pessoa pra você. Por dentro: o PawLoader usa um canal próprio (servidores MQTT
 públicos, listados em `BepInEx/config/br.pedroaires.pawloader.cfg`, seção `Sala`).
 A sala e a chave vêm do lobby onde você está, então só quem está nele consegue ler,
 e tudo sai do PC criptografado (AES). Nada passa pelos servidores do jogo. Itens e
@@ -79,7 +86,7 @@ e ele troca esse sprite, só na sua tela. O gato padrão é `CatLeft.png`,
 - Subpastas funcionam (`assets/MeuPack/CatLeft.png`). O PawLoader confere a pasta a
   cada 2 segundos, então dá pra editar com o jogo aberto. Apague o PNG pra desfazer.
 - PNG com outra resolução fica do mesmo tamanho na tela.
-- Texturas personalizadas nunca são mandadas pra ninguém.
+- Imagens maiores são reduzidas pra 1024 px; arquivo acima de 8 MB é recusado (com aviso).
 
 ## Fazer um mod
 
@@ -201,6 +208,10 @@ a.Remover();
 A imagem fica no mesmo lugar e tamanho dos chapéus do jogo, então desenhe igual
 a eles: imagem quadrada com o gato no meio. `Imagens.Carregar(caminho)` carrega
 qualquer arquivo e `Imagens.ListarPngs(pasta)` lista os PNGs.
+`a.PodeArrastar = true` deixa arrastar com o mouse (rodinha = tamanho, Shift+rodinha = girar),
+e `Jogo.Skin(Jogo.Gato)` diz qual skin o gato está usando, pra salvar a posição por skin.
+A posição do Custom Accessory fica salva por skin (`mods/Custom Accessory/posicoes.txt`),
+porque cada modelo de gato tem a cabeça num lugar.
 Exemplo pronto: **Custom Accessory** ([`src/Exemplos/MeuAcessorio.cs`](src/Exemplos/MeuAcessorio.cs)),
 que já vem instalado: jogue PNGs em `mods/Custom Accessory/` e escolha no menu,
 com barras de posição, tamanho e rotação.

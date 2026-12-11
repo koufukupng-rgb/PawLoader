@@ -58,6 +58,17 @@ namespace PawLoader
             Aplicar();
         }
 
+        /// <summary>Nome da skin que o gato está usando (ex.: "Cat" pro padrão, "Alien"...). Lido do sprite do corpo.</summary>
+        public static string Skin(MonoBehaviour gato)
+        {
+            if (gato == null) return null;
+            Sprite s = null;
+            try { s = Campo<Sprite>(gato, "_catNormal"); } catch { }
+            if (s == null) return "Cat";
+            string n = s.name;
+            return n.EndsWith("Left") ? n.Substring(0, n.Length - 4) : n;
+        }
+
         static float _ateDesenho = -1f;
         static bool _desenhoTemp;
 

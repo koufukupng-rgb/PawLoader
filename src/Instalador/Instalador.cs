@@ -11,7 +11,7 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("PawLoader")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
 
 namespace BongoModsInstalador
 {
@@ -35,59 +35,88 @@ namespace BongoModsInstalador
         internal static string UltimaPasta;
         static string L(string ingles, string portugues) { return Pt ? portugues : ingles; }
 
-        static readonly Color Fundo = Color.FromArgb(28, 28, 33);
-        static readonly Color Caixa = Color.FromArgb(42, 42, 50);
-        static readonly Color Texto = Color.FromArgb(235, 235, 240);
-        static readonly Color Cinza = Color.FromArgb(160, 160, 170);
-        static readonly Color Verde = Color.FromArgb(52, 160, 90);
-        static readonly Color Vermelho = Color.FromArgb(190, 70, 70);
+        // cores do menu do Bongo Cat (tema padrão): creme, marrom e vermelho
+        static readonly Color Fundo = Color.FromArgb(250, 240, 226);
+        static readonly Color Cartao = Color.FromArgb(255, 250, 242);
+        static readonly Color Borda = Color.FromArgb(232, 212, 190);
+        static readonly Color Texto = Color.FromArgb(79, 50, 50);
+        static readonly Color Cinza = Color.FromArgb(140, 112, 104);
+        static readonly Color Verde = Color.FromArgb(78, 160, 84);
+        static readonly Color Vermelho = Color.FromArgb(189, 81, 74);
+        static readonly Color VermelhoEscuro = Color.FromArgb(150, 58, 54);
+        static readonly Color Bege = Color.FromArgb(240, 224, 204);
 
         TextBox _pasta;
         Label _estado;
+        Bolinha _bolinha;
         TextBox _log;
-        Button _instalar, _desinstalar, _abrirMods, _procurar;
+        Redondo _instalar, _desinstalar, _abrirMods, _procurar, _abrirAssets;
 
         // arquivos e pastas que o loader põe na pasta do jogo (o resto do jogo nunca é tocado)
         static readonly string[] ArquivosRaiz = { "winhttp.dll", "doorstop_config.ini", ".doorstop_version", "changelog.txt" };
         const string PastaBep = "BepInEx";
+        const string Versao = "1.3.0";
 
         public Janela()
         {
-            Text = L("PawLoader - installer", "PawLoader - instalador");
-            ClientSize = new Size(620, 470);
+            Text = "PawLoader " + Versao;
+            ClientSize = new Size(600, 520);
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
             BackColor = Fundo;
             ForeColor = Texto;
             Font = new Font("Segoe UI", 10f);
+            DoubleBuffered = true;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
-            var titulo = new Label { Text = "PawLoader", Font = new Font("Segoe UI", 20f, FontStyle.Bold), AutoSize = true, Location = new Point(20, 14) };
-            var sub = new Label { Text = L("Mod loader for Bongo Cat. After installing, every mod is a .dll in the game's \"mods\" folder.", "Mod loader pro Bongo Cat. Depois de instalar, cada mod é um .dll na pasta \"mods\" do jogo."),
-                ForeColor = Cinza, AutoSize = false, Size = new Size(580, 22), Location = new Point(22, 56) };
-            var lPasta = new Label { Text = L("Bongo Cat folder:", "Pasta do Bongo Cat:"), AutoSize = true, Location = new Point(22, 92) };
-            _pasta = new TextBox { Location = new Point(24, 116), Size = new Size(470, 26), BackColor = Caixa, ForeColor = Texto, BorderStyle = BorderStyle.FixedSingle };
-            _procurar = Botao(L("Browse...", "Procurar..."), new Point(502, 114), new Size(96, 30), Caixa);
-            _estado = new Label { AutoSize = false, Size = new Size(580, 24), Location = new Point(22, 152), ForeColor = Cinza };
-
-            _instalar = Botao(L("Install / Update", "Instalar / Atualizar"), new Point(24, 186), new Size(190, 42), Verde);
-            _desinstalar = Botao(L("Uninstall", "Desinstalar"), new Point(224, 186), new Size(130, 42), Vermelho);
-            _abrirMods = Botao(L("Open mods folder", "Abrir pasta mods"), new Point(364, 186), new Size(150, 42), Caixa);
-
-            _log = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Location = new Point(24, 244),
-                Size = new Size(574, 210), BackColor = Color.FromArgb(20, 20, 24), ForeColor = Cinza, BorderStyle = BorderStyle.FixedSingle,
-                Font = new Font("Consolas", 9f) };
-
-            var idioma = Botao(Pt ? "English" : "Português", new Point(498, 18), new Size(100, 30), Caixa);
+            // ---- faixa vermelha no alto, como a moldura do menu do jogo ----
+            var topo = new Faixa { Location = new Point(0, 0), Size = new Size(600, 96), BackColor = Fundo };
+            Image icone = null;
+            try { using (var st = Assembly.GetExecutingAssembly().GetManifestResourceStream("icone.png")) if (st != null) icone = Image.FromStream(st); } catch { }
+            topo.Icone = icone;
+            topo.Titulo = "PawLoader";
+            topo.Sub = L("Mod loader for Bongo Cat", "Mod loader pro Bongo Cat") + "  -  v" + Versao;
+            var idioma = new Redondo { Text = Pt ? "English" : "Português", Location = new Point(482, 30), Size = new Size(100, 32),
+                Cor = Color.FromArgb(255, 245, 235), CorTexto = VermelhoEscuro, Font = new Font("Segoe UI", 9f, FontStyle.Bold) };
             idioma.Click += delegate { Pt = !Pt; Reabrir = true; UltimaPasta = _pasta.Text; Close(); };
+            topo.Controls.Add(idioma);
 
-            Controls.AddRange(new Control[] { titulo, sub, lPasta, _pasta, _procurar, _estado, _instalar, _desinstalar, _abrirMods, _log, idioma });
+            // ---- cartão da pasta do jogo ----
+            var cartao = new Cartao { Location = new Point(18, 110), Size = new Size(564, 128), BackColor = Fundo, Cor = Cartao, CorBorda = Borda };
+            var lPasta = new Label { Text = L("Bongo Cat folder", "Pasta do Bongo Cat"), Font = new Font("Segoe UI", 10f, FontStyle.Bold), AutoSize = true,
+                Location = new Point(16, 12), BackColor = Cartao, ForeColor = Texto };
+            var caixaPasta = new Cartao { Location = new Point(14, 38), Size = new Size(422, 34), BackColor = Cartao, Cor = Color.White, CorBorda = Borda, Raio = 8 };
+            _pasta = new TextBox { Location = new Point(10, 8), Size = new Size(402, 20), BackColor = Color.White, ForeColor = Texto, BorderStyle = BorderStyle.None };
+            caixaPasta.Controls.Add(_pasta);
+            _procurar = new Redondo { Text = L("Browse...", "Procurar..."), Location = new Point(446, 38), Size = new Size(104, 34), Cor = Bege, CorTexto = Texto };
+            _bolinha = new Bolinha { Location = new Point(18, 90), Size = new Size(12, 12), BackColor = Cartao };
+            _estado = new Label { AutoSize = false, Size = new Size(520, 22), Location = new Point(36, 85), BackColor = Cartao, ForeColor = Cinza };
+            cartao.Controls.AddRange(new Control[] { lPasta, caixaPasta, _procurar, _bolinha, _estado });
+
+            // ---- botões ----
+            _instalar = new Redondo { Text = L("Install / Update", "Instalar / Atualizar"), Location = new Point(18, 252), Size = new Size(564, 50),
+                Cor = Vermelho, CorTexto = Color.White, Font = new Font("Segoe UI", 13f, FontStyle.Bold) };
+            _abrirMods = new Redondo { Text = L("Mods folder", "Pasta mods"), Location = new Point(18, 312), Size = new Size(180, 36), Cor = Bege, CorTexto = Texto };
+            _abrirAssets = new Redondo { Text = L("Textures folder", "Pasta de texturas"), Location = new Point(210, 312), Size = new Size(180, 36), Cor = Bege, CorTexto = Texto };
+            _desinstalar = new Redondo { Text = L("Uninstall", "Desinstalar"), Location = new Point(402, 312), Size = new Size(180, 36), Cor = Bege, CorTexto = VermelhoEscuro };
+
+            // ---- detalhes ----
+            var lLog = new Label { Text = L("Details", "Detalhes"), AutoSize = true, Location = new Point(20, 360), ForeColor = Cinza, Font = new Font("Segoe UI", 9f, FontStyle.Bold) };
+            var caixaLog = new Cartao { Location = new Point(18, 382), Size = new Size(564, 98), BackColor = Fundo, Cor = Cartao, CorBorda = Borda, Raio = 10 };
+            _log = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Location = new Point(10, 8), Size = new Size(546, 82),
+                BackColor = Cartao, ForeColor = Cinza, BorderStyle = BorderStyle.None, Font = new Font("Consolas", 9f) };
+            caixaLog.Controls.Add(_log);
+            var dica = new Label { Text = L("In game: Ctrl+Shift+M opens the PawLoader menu.", "No jogo: Ctrl+Shift+M abre o menu do PawLoader."),
+                AutoSize = false, Size = new Size(564, 20), Location = new Point(18, 490), ForeColor = Cinza, Font = new Font("Segoe UI", 9f), TextAlign = ContentAlignment.MiddleCenter };
+
+            Controls.AddRange(new Control[] { topo, cartao, _instalar, _abrirMods, _abrirAssets, _desinstalar, lLog, caixaLog, dica });
 
             _procurar.Click += delegate { Procurar(); };
             _instalar.Click += delegate { Executar(Instalar); };
             _desinstalar.Click += delegate { Executar(Desinstalar); };
             _abrirMods.Click += delegate { AbrirMods(); };
+            _abrirAssets.Click += delegate { AbrirPasta("assets"); };
             _pasta.TextChanged += delegate { AtualizarEstado(); };
 
             string achada = !string.IsNullOrEmpty(UltimaPasta) ? UltimaPasta : AcharJogo();
@@ -96,11 +125,12 @@ namespace BongoModsInstalador
             AtualizarEstado();
         }
 
-        Button Botao(string texto, Point p, Size s, Color cor)
+        void AbrirPasta(string sub)
         {
-            var b = new Button { Text = texto, Location = p, Size = s, BackColor = cor, ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand };
-            b.FlatAppearance.BorderSize = 0;
-            return b;
+            if (!JogoValido) return;
+            string p = Path.Combine(Jogo, sub);
+            Directory.CreateDirectory(p);
+            try { Process.Start("explorer.exe", "\"" + p + "\""); } catch (Exception e) { Log(e.Message); }
         }
 
         void Log(string s)
@@ -116,12 +146,14 @@ namespace BongoModsInstalador
 
         void AtualizarEstado()
         {
-            if (!JogoValido) { _estado.Text = L("This folder does not have BongoCat.exe.", "Essa pasta não tem o BongoCat.exe."); _estado.ForeColor = Color.FromArgb(230, 120, 120); }
-            else if (Instalado) { _estado.Text = L("PawLoader is installed in this folder.", "PawLoader está instalado nessa pasta."); _estado.ForeColor = Color.FromArgb(120, 210, 140); }
-            else { _estado.Text = L("PawLoader is not installed yet.", "PawLoader ainda não está instalado."); _estado.ForeColor = Cinza; }
+            if (!JogoValido) { _estado.Text = L("This folder does not have BongoCat.exe.", "Essa pasta não tem o BongoCat.exe."); _bolinha.Cor = Vermelho; }
+            else if (Instalado) { _estado.Text = L("PawLoader is installed in this folder.", "PawLoader está instalado nessa pasta."); _bolinha.Cor = Verde; }
+            else { _estado.Text = L("Bongo Cat found. PawLoader is not installed yet.", "Bongo Cat encontrado. PawLoader ainda não está instalado."); _bolinha.Cor = Color.FromArgb(225, 170, 60); }
+            _bolinha.Invalidate();
             _instalar.Enabled = JogoValido;
             _desinstalar.Enabled = Instalado;
             _abrirMods.Enabled = JogoValido;
+            _abrirAssets.Enabled = JogoValido;
         }
 
         void Procurar()
@@ -293,6 +325,142 @@ namespace BongoModsInstalador
             r.Add(@"C:\Program Files (x86)\Steam");
             r.Add(@"C:\Program Files\Steam");
             return r.Where(Directory.Exists);
+        }
+    }
+
+    /// <summary>Retângulo arredondado (base dos desenhos).</summary>
+    static class Forma
+    {
+        public static System.Drawing.Drawing2D.GraphicsPath Arredondado(Rectangle r, int raio)
+        {
+            var g = new System.Drawing.Drawing2D.GraphicsPath();
+            int d = Math.Max(1, Math.Min(raio * 2, Math.Min(r.Width, r.Height)));
+            g.AddArc(r.X, r.Y, d, d, 180, 90);
+            g.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+            g.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+            g.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+            g.CloseFigure();
+            return g;
+        }
+    }
+
+    /// <summary>Botão arredondado, no estilo dos botões do Bongo Cat.</summary>
+    class Redondo : Control
+    {
+        public Color Cor = Color.Gray, CorTexto = Color.White;
+        bool _sobre, _apertado;
+
+        public Redondo()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true);
+            BackColor = Color.Transparent;
+            Cursor = Cursors.Hand;
+            Font = new Font("Segoe UI", 10f, FontStyle.Bold);
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { _sobre = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { _sobre = false; _apertado = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseDown(MouseEventArgs e) { _apertado = true; Invalidate(); base.OnMouseDown(e); }
+        protected override void OnMouseUp(MouseEventArgs e) { _apertado = false; Invalidate(); base.OnMouseUp(e); }
+        protected override void OnEnabledChanged(EventArgs e) { Invalidate(); base.OnEnabledChanged(e); }
+        protected override void OnTextChanged(EventArgs e) { Invalidate(); base.OnTextChanged(e); }
+
+        static Color Mexer(Color c, float f)
+        {
+            if (f >= 0) return Color.FromArgb(c.A, (int)(c.R + (255 - c.R) * f), (int)(c.G + (255 - c.G) * f), (int)(c.B + (255 - c.B) * f));
+            f = -f;
+            return Color.FromArgb(c.A, (int)(c.R * (1 - f)), (int)(c.G * (1 - f)), (int)(c.B * (1 - f)));
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+            int raio = Math.Min(14, Height / 2);
+            Color c = !Enabled ? Color.FromArgb(120, Cor) : _apertado ? Mexer(Cor, -0.15f) : _sobre ? Mexer(Cor, 0.12f) : Cor;
+            // "sombra" de baixo, como os botões do jogo
+            var sombra = new Rectangle(0, 3, Width - 1, Height - 4);
+            var corpo = new Rectangle(0, _apertado ? 2 : 0, Width - 1, Height - 4);
+            if (Enabled)
+                using (var p = Forma.Arredondado(sombra, raio)) using (var b = new SolidBrush(Mexer(Cor, -0.25f))) g.FillPath(b, p);
+            using (var p = Forma.Arredondado(corpo, raio)) using (var b = new SolidBrush(c)) g.FillPath(b, p);
+            TextRenderer.DrawText(g, Text, Font, corpo, Enabled ? CorTexto : Color.FromArgb(150, CorTexto),
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+        }
+    }
+
+    /// <summary>Painel arredondado com borda.</summary>
+    class Cartao : Panel
+    {
+        public Color Cor = Color.White, CorBorda = Color.LightGray;
+        public int Raio = 14;
+
+        public Cartao()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            var r = new Rectangle(0, 0, Width - 1, Height - 1);
+            using (var p = Forma.Arredondado(r, Raio))
+            {
+                using (var b = new SolidBrush(Cor)) g.FillPath(b, p);
+                using (var pen = new Pen(CorBorda, 1.5f)) g.DrawPath(pen, p);
+            }
+        }
+    }
+
+    /// <summary>Bolinha colorida do estado (desenhada, sem emoji).</summary>
+    class Bolinha : Control
+    {
+        public Color Cor = Color.Gray;
+        public Bolinha() { SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true); }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            e.Graphics.Clear(BackColor);
+            using (var b = new SolidBrush(Cor)) e.Graphics.FillEllipse(b, 0, 0, Width - 1, Height - 1);
+        }
+    }
+
+    /// <summary>Faixa do topo: vermelha com cantos de baixo redondos, ícone da pata e título.</summary>
+    class Faixa : Panel
+    {
+        public Image Icone;
+        public string Titulo = "", Sub = "";
+
+        public Faixa()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+            g.Clear(BackColor);
+            var r = new Rectangle(0, -30, Width - 1, Height + 29);
+            using (var p = Forma.Arredondado(r, 26))
+            using (var b = new System.Drawing.Drawing2D.LinearGradientBrush(new Rectangle(0, 0, Width, Height), Color.FromArgb(205, 92, 82), Color.FromArgb(176, 70, 64), 90f))
+                g.FillPath(b, p);
+            int x = 20;
+            if (Icone != null)
+            {
+                // círculo claro atrás do ícone
+                using (var b = new SolidBrush(Color.FromArgb(255, 245, 235))) g.FillEllipse(b, x, 16, 64, 64);
+                g.DrawImage(Icone, new Rectangle(x + 6, 22, 52, 52));
+                x += 78;
+            }
+            using (var f = new Font("Segoe UI", 22f, FontStyle.Bold))
+                TextRenderer.DrawText(g, Titulo, f, new Point(x - 4, 14), Color.White);
+            using (var f = new Font("Segoe UI", 10f))
+                TextRenderer.DrawText(g, Sub, f, new Point(x, 58), Color.FromArgb(255, 228, 220));
         }
     }
 }
