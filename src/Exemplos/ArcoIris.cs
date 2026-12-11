@@ -1,4 +1,6 @@
-// Mod de exemplo: deixa o gato arco-íris. Só muda a cor na SUA tela (nada vai pra Steam nem pros outros).
+// Mod de exemplo: deixa o gato arco-íris. Muda a cor só na tela de quem tem o PawLoader
+// (nada vai pra Steam nem pela rede do jogo). Amigos do seu lobby com PawLoader veem o seu gato colorido
+// pela sala do PawLoader (Compartilhar / AoMudarAmigo), e você vê o deles.
 // Mostra as 3 coisas principais de um mod:
 //   1) pegar coisas do jogo (até campos privados) -> Jogo.Campo
 //   2) Harmony: rodar código seu quando uma função do jogo roda -> patch em BongoCat.Cat.Tap
@@ -14,8 +16,8 @@ public class ArcoIris : PawMod
 {
     public override string Nome { get { return "Rainbow Cat"; } }
     public override string Autor { get { return "Claude"; } }
-    public override string Versao { get { return "1.0.0"; } }
-    public override string Descricao { get { return Txt.L("Example: the cat changes color by itself, or on every key. Only on your screen.", "Exemplo: o gato muda de cor sozinho, ou a cada tecla. Só na sua tela."); } }
+    public override string Versao { get { return "1.1.0"; } }
+    public override string Descricao { get { return Txt.L("Example: the cat changes color by itself, or on every key. Friends with PawLoader in your lobby see it too.", "Exemplo: o gato muda de cor sozinho, ou a cada tecla. Amigos com PawLoader no seu lobby também veem."); } }
 
     public static ArcoIris Instancia;
 
@@ -27,6 +29,11 @@ public class ArcoIris : PawMod
     readonly Dictionary<Image, Color> _corOriginal = new Dictionary<Image, Color>();
     float _matiz;
     bool _pediu;
+    string _enviado;
+
+    // gatos dos amigos da sala que também estão arco-íris
+    class GatoAmigo { public BongoCat.Cat Gato; public float Matiz, Vel, Sat; public bool SoTecla; public readonly List<Image> Imagens = new List<Image>(); }
+    readonly Dictionary<string, GatoAmigo> _amigos = new Dictionary<string, GatoAmigo>();
 
     public override void AoCarregar()
     {
@@ -48,13 +55,59 @@ public class ArcoIris : PawMod
         foreach (var par in _corOriginal) if (par.Key != null) par.Key.color = par.Value;
         _corOriginal.Clear();
         _imagens.Clear();
+        _amigos.Clear();
+        _enviado = null;
         if (_pediu) { PedirDesenho(false); _pediu = false; }
+    }
+
+    // ---- sala ----
+    public override void AoMudarAmigo(Amigo amigo)
+    {
+        string cfg = DoAmigo(amigo, "cfg");
+        GatoAmigo g;
+        _amigos.TryGetValue(amigo.Id, out g);
+        if (cfg == null || amigo.Gato == null) { if (g != null) Devolver(g); _amigos.Remove(amigo.Id); AtualizarDesenho(); return; }
+        if (g == null || g.Gato != amigo.Gato)
+        {
+            if (g != null) Devolver(g);
+            g = new GatoAmigo { Gato = amigo.Gato };
+            foreach (var campo in new[] { "_bodyImage", "_rightPawImage", "_rightPawPunchImage" })
+            {
+                var img = Jogo.Campo<Image>(amigo.Gato, campo);
+                if (img == null) continue;
+                g.Imagens.Add(img);
+                if (!_corOriginal.ContainsKey(img)) _corOriginal[img] = img.color;
+            }
+            _amigos[amigo.Id] = g;
+        }
+        var p = cfg.Split(';');
+        float v;
+        g.Vel = p.Length > 0 && float.TryParse(p[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) ? Mathf.Clamp(v, 0f, 5f) : 0.15f;
+        g.Sat = p.Length > 1 && float.TryParse(p[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) ? Mathf.Clamp01(v) : 0.55f;
+        g.SoTecla = p.Length > 2 && p[2] == "1";
+        AtualizarDesenho();
+    }
+
+    public override void AoSairAmigo(Amigo amigo)
+    {
+        GatoAmigo g;
+        if (_amigos.TryGetValue(amigo.Id, out g)) Devolver(g);
+        _amigos.Remove(amigo.Id);
+        AtualizarDesenho();
+    }
+
+    void Devolver(GatoAmigo g)
+    {
+        Color c;
+        foreach (var img in g.Imagens)
+            if (img != null && _corOriginal.TryGetValue(img, out c)) { img.color = c; _corOriginal.Remove(img); }
     }
 
     void AtualizarDesenho()
     {
         // o Bongo Cat para de desenhar a tela quando está parado; pra animar sozinho a gente pede pra continuar
         bool precisa = !_soNaTecla.Value;
+        foreach (var g in _amigos.Values) if (!g.SoTecla) precisa = true;
         if (precisa != _pediu) { PedirDesenho(precisa); _pediu = precisa; }
     }
 
@@ -78,6 +131,19 @@ public class ArcoIris : PawMod
         if (_imagens.Count == 0) PegarImagens();
         if (!_soNaTecla.Value) _matiz += Time.unscaledDeltaTime * _velocidade.Value;
         Pintar();
+
+        // manda as configurações pra sala quando mudam
+        string cfg = _velocidade.Value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + ";"
+            + _saturacao.Value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + ";" + (_soNaTecla.Value ? "1" : "0");
+        if (cfg != _enviado) { _enviado = cfg; Compartilhar("cfg", cfg); }
+
+        foreach (var g in _amigos.Values)
+        {
+            if (!g.SoTecla) g.Matiz += Time.unscaledDeltaTime * g.Vel;
+            g.Matiz -= Mathf.Floor(g.Matiz);
+            Color c = Hsv(g.Matiz, g.Sat);
+            foreach (var img in g.Imagens) if (img != null) img.color = c;
+        }
     }
 
     void Pintar()
@@ -105,9 +171,11 @@ public class ArcoIris : PawMod
     }
 
     // chamado pelo patch toda vez que o gato bate
-    internal void Bateu()
+    internal void Bateu(BongoCat.Cat gato)
     {
-        if (_soNaTecla.Value) _matiz += 0.08f;
+        if (gato == BongoCat.Cat.Instance) { if (_soNaTecla.Value) _matiz += 0.08f; return; }
+        foreach (var g in _amigos.Values)
+            if (g.Gato == gato && g.SoTecla) g.Matiz += 0.08f;
     }
 
     public override void CriarOpcoes(Opcoes o)
@@ -126,8 +194,8 @@ public class ArcoIris : PawMod
 [HarmonyPatch(typeof(BongoCat.Cat), "Tap")]
 static class PatchTap
 {
-    static void Postfix()
+    static void Postfix(BongoCat.Cat __instance)
     {
-        if (ArcoIris.Instancia != null) ArcoIris.Instancia.Bateu();
+        if (ArcoIris.Instancia != null) ArcoIris.Instancia.Bateu(__instance);
     }
 }

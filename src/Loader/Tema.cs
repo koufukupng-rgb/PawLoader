@@ -41,7 +41,7 @@ namespace PawLoader
             Botao = new Peca(), Painel = new Peca(), Caixinha = new Peca(), Check = new Peca(),
             BarraFundo = new Peca(), BarraCheia = new Peca(), Pata = new Peca(),
             RolagemFundo = new Peca(), RolagemAlca = new Peca(), Pontilhado = new Peca(),
-            FecharFundo = new Peca(), FecharX = new Peca(), IconeConfig = new Peca(), Balao = new Peca(), Lista = new Peca();
+            FecharFundo = new Peca(), FecharX = new Peca(), IconeConfig = new Peca(), IconeAmigos = new Peca(), Balao = new Peca(), Lista = new Peca();
 
         public static Letra Texto = new Letra(), Titulo = new Letra(), TextoBotao = new Letra(), Pequeno = new Letra();
 
@@ -100,6 +100,7 @@ namespace PawLoader
                         case "Menu/CloseButton/CloseButton": Copiar(img, FecharX); break;
                         case "Menu/TabButtons/SettingsBtn": Copiar(img, Aba); break;
                         case "TabButtons/SettingsBtn/Content": if (Caminho(img.transform, 4).StartsWith("Menu/")) Copiar(img, IconeConfig); break;
+                        case "TabButtons/MultiplayerBtn/Content": if (Caminho(img.transform, 4).StartsWith("Menu/")) Copiar(img, IconeAmigos); break;
                         case "Autostart/Content/Toggle": Copiar(img, Caixinha); break;
                         case "Content/Toggle/Checkmark": if (Caminho(img.transform, 4).StartsWith("Autostart/")) Copiar(img, Check); break;
                         case "CatScale/Slider/Background": Copiar(img, BarraFundo); break;
@@ -150,6 +151,7 @@ namespace PawLoader
                 PorNome(porNome, FecharFundo, "CircleFill_0");
                 PorNome(porNome, FecharX, "CloseButtonDefault");
                 PorNome(porNome, IconeConfig, "Settings");
+                PorNome(porNome, IconeAmigos, "Multiplayer");
                 PorNome(porNome, Balao, "SpeechBubble");
                 PorNome(porNome, Lista, "DropdownButton");
                 if (!Painel.Achou || Painel.Cor == Color.white) Painel.Cor = new Color(0.867f, 0.11f, 0f, 0.1f);

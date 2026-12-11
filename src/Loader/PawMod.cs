@@ -67,6 +67,50 @@ namespace PawLoader
             return Imagens.Carregar(Path.IsPathRooted(arquivo) ? arquivo : Path.Combine(Pasta, arquivo));
         }
 
+        // ---- Sala com os amigos (aba Amigos do menu) ----
+        // Quem está no mesmo lobby do Bongo Cat e tem o PawLoader recebe o que você Compartilhar().
+        // O mod deles desenha o efeito no SEU gato, na tela deles. Nada passa pela rede do jogo.
+        // Compartilhe só efeitos do seu mod (nunca itens do jogo que a pessoa não tem).
+
+        /// <summary>Manda um valor pros amigos da sala (null apaga). Ex.: Compartilhar("cor", "0.5").</summary>
+        protected void Compartilhar(string chave, string valor)
+        {
+            Sala.Definir(Prefixo + chave, valor);
+        }
+
+        /// <summary>Manda uma imagem (PNG/JPG de até 512 KB) pros amigos da sala. false se não deu (o motivo vai pro log).</summary>
+        protected bool CompartilharImagem(string chave, string arquivo)
+        {
+            if (arquivo == null) { Sala.Definir(Prefixo + chave, null); return true; }
+            string erro;
+            string v = Sala.RegistrarImagem(Path.IsPathRooted(arquivo) ? arquivo : Path.Combine(Pasta, arquivo), out erro);
+            if (v == null) { Log.LogWarning(erro); Sala.Definir(Prefixo + chave, null); return false; }
+            Sala.Definir(Prefixo + chave, v);
+            return true;
+        }
+
+        /// <summary>Valor que o amigo compartilhou com o mesmo mod (null se não tem).</summary>
+        protected string DoAmigo(Amigo amigo, string chave)
+        {
+            return Sala.Valor(amigo, Prefixo + chave);
+        }
+
+        /// <summary>Imagem que o amigo compartilhou. Pode vir null no começo: quando ela chegar, AoMudarAmigo é chamado de novo.</summary>
+        protected Sprite ImagemDoAmigo(Amigo amigo, string chave)
+        {
+            return Sala.ImagemDoValor(Sala.Valor(amigo, Prefixo + chave));
+        }
+
+        /// <summary>Amigos com PawLoader no seu lobby agora.</summary>
+        protected System.Collections.Generic.IList<Amigo> Amigos { get { return Sala.Amigos; } }
+
+        /// <summary>Um amigo entrou, mudou algo, ou o gato dele apareceu/sumiu (amigo.Gato pode ser null).</summary>
+        public virtual void AoMudarAmigo(Amigo amigo) { }
+        /// <summary>Um amigo saiu da sala: tire os efeitos dele.</summary>
+        public virtual void AoSairAmigo(Amigo amigo) { }
+
+        internal string Prefixo { get { return GetType().FullName + "/"; } }
+
         internal bool _ligado;
         internal bool _avisouPronto;
     }

@@ -58,8 +58,19 @@ namespace PawLoader
             Aplicar();
         }
 
+        static float _ateDesenho = -1f;
+        static bool _desenhoTemp;
+
+        /// <summary>Desenha a tela por meio segundo (pra mostrar uma troca feita com o jogo parado).</summary>
+        public static void PedirDesenhoPorUmTempo()
+        {
+            _ateDesenho = Time.unscaledTime + 0.6f;
+            if (!_desenhoTemp) { _desenhoTemp = true; PedirDesenho(true); }
+        }
+
         internal static void Aplicar()
         {
+            if (_desenhoTemp && Time.unscaledTime > _ateDesenho) { _desenhoTemp = false; _pedidosPendentes--; }
             if (TipoRender == null) return;
             var inst = AccessTools.Field(TipoRender, "Instance").GetValue(null) as MonoBehaviour;
             if (inst == null) return;

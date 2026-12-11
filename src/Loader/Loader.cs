@@ -36,7 +36,7 @@ namespace PawLoader
     public class Loader : BaseUnityPlugin
     {
         public const string Guid = "br.pedroaires.pawloader";
-        public const string Versao = "1.1.0";
+        public const string Versao = "1.2.0";
 
         public static Loader Instancia;
         public static readonly List<InfoMod> Mods = new List<InfoMod>();
@@ -48,6 +48,8 @@ namespace PawLoader
         internal ConfigEntry<bool> CfgAviso;
         internal ConfigEntry<float> CfgEscala;
         internal ConfigEntry<string> CfgIdioma;
+        internal ConfigEntry<bool> CfgSala;
+        internal ConfigEntry<string> CfgServidores;
 
         static readonly HashSet<string> _carregados = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         static HashSet<string> _desligados = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -66,6 +68,10 @@ namespace PawLoader
                 "Tamanho do menu comparado ao menu do jogo. 1 = igual, 1.25 = 25% maior.");
 
             CfgIdioma = Config.Bind("Menu", "Idioma", "en", "Menu language: en (English) or pt (Português).");
+            CfgSala = Config.Bind("Sala", "Ligada", true,
+                "Friends room: show and share mod effects with friends in your Bongo Cat lobby who also have PawLoader. / Sala com os amigos.");
+            CfgServidores = Config.Bind("Sala", "Servidores", "broker.emqx.io:1883, broker.hivemq.com:1883, test.mosquitto.org:1883",
+                "MQTT servers for the friends room, in order (everyone in the room must use the same list). Everything is encrypted with the lobby key.");
             PastaMods = Path.Combine(Paths.GameRootPath, "mods");
             PastaConfig = Path.Combine(PastaMods, "config");
             Directory.CreateDirectory(PastaMods);
@@ -81,6 +87,7 @@ namespace PawLoader
 
             var h = new Harmony(Guid);
             Menu.AplicarPatches(h);
+            Texturas.Iniciar(h);
 
             CarregarNovos();
             L.LogInfo("PawLoader " + Versao + ": " + Mods.Count + " mod(s) em " + PastaMods);
@@ -235,10 +242,12 @@ namespace PawLoader
                     if (ligar && !mod._ligado)
                     {
                         mod.enabled = true; mod._ligado = true; mod.AoLigar();
+                        Sala.ApresentarAmigos(mod);
                     }
                     else if (!ligar && mod._ligado)
                     {
                         mod._ligado = false;
+                        Sala.LimparPrefixo(mod.Prefixo);
                         try { mod.AoDesligar(); } finally { mod.Harmony.UnpatchSelf(); mod.enabled = false; }
                     }
                 }
@@ -254,10 +263,17 @@ namespace PawLoader
             SalvarDesligados();
         }
 
+        void OnApplicationQuit()
+        {
+            try { Sala.Sair(); } catch { }
+        }
+
         void Update()
         {
             Jogo.Aplicar();
             if (!Jogo.Pronto) return;
+            Sala.Atualizar();
+            Texturas.Atualizar();
             foreach (var info in Mods)
             {
                 var mod = info.Mod;

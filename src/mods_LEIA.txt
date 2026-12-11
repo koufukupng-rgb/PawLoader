@@ -14,6 +14,9 @@ Menu do PawLoader (dentro do jogo)
   - Opções: aparece quando o mod tem configurações.
   - Aba da engrenagem: muda o atalho (dá pra gravar qualquer combinação),
     o tamanho do menu e o aviso de quando o jogo abre.
+  - Aba Amigos: sala com os amigos. Quem está no mesmo lobby do multiplayer
+    e tem PawLoader vê os efeitos de mod dos outros (acessório, arco-íris).
+    Entra sozinho, sem código. Quem não tem PawLoader não vê nada diferente.
   - Dá pra arrastar o menu pela borda.
 
 Tirar um mod
@@ -30,8 +33,13 @@ Deu problema?
   Pra voltar o jogo ao normal: rode o instalador e clique em Desinstalar.
   A pasta mods fica guardada.
 
-Mod de exemplo que já vem: ArcoIris.dll (Gato Arco-Íris). Pode apagar.
+Mods de exemplo que já vêm: ArcoIris.dll (Rainbow Cat) e MeuAcessorio.dll
+(Custom Accessory: PNGs em mods\Custom Accessory). Pode apagar.
+
+Texturas personalizadas (sem mod): pasta "assets" do jogo. Um PNG com o nome
+de uma imagem do jogo troca ela (ex.: CatLeft.png). Veja assets\LEIA.txt.
 
 Regra combinada: mods aqui são só pra coisas na SUA tela (visual, sons,
 informação). Nada de mexer em pontos, itens/baús da Steam, ranking, lobby
-ou qualquer coisa que os outros vejam. Isso pode dar ban na conta Steam.
+ou na rede do jogo. A sala do PawLoader é separada e só mostra efeitos de mod
+pra quem também tem PawLoader.

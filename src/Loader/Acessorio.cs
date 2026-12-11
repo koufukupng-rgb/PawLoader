@@ -62,11 +62,16 @@ namespace PawLoader
         public bool NaFrente = true;
         public Color Cor = Color.white;
 
+        /// <summary>Gato onde o acessório fica. Sem mexer = o seu gato. Pra um amigo da sala: amigo.Gato.</summary>
+        public BongoCat.Cat Gato { get { return _gato; } set { _gato = value; _proprio = true; } }
+        BongoCat.Cat _gato;
+        bool _proprio;
+
         Image _img;
         MonoBehaviour _gatoUsado;
 
         /// <summary>Cria um acessório. Ele aparece quando o gato existir e some com Remover().</summary>
-        public static Acessorio Criar(Sprite imagem, string nome = "Acessorio")
+        public static Acessorio Criar(Sprite imagem, string nome = "Acessorio", BongoCat.Cat gato = null)
         {
             var go = new GameObject("PawAcessorio_" + nome, typeof(RectTransform));
             go.layer = 5;
@@ -76,6 +81,7 @@ namespace PawLoader
             a._img.raycastTarget = false;
             a._img.preserveAspect = true;
             a.Imagem = imagem;
+            if (gato != null) a.Gato = gato;
             go.SetActive(true);
             return a;
         }
@@ -88,8 +94,8 @@ namespace PawLoader
 
         void LateUpdate()
         {
-            var gato = Jogo.Gato;
-            if (gato == null) return;
+            MonoBehaviour gato = _proprio ? (_gato ? _gato : null) : (MonoBehaviour)Jogo.Gato;
+            if (gato == null) { if (_img.enabled) _img.enabled = false; return; }
             var chapeu = Jogo.Campo<Image>(gato, "_hatImage");
             var corpo = Jogo.Campo<Image>(gato, "_bodyImage");
             if (corpo == null) return;

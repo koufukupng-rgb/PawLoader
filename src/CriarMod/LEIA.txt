@@ -71,5 +71,30 @@ Harmony (rodar código seu antes/depois de QUALQUER função do jogo)
   Use typeof(Classe). Com o nome em texto ("BongoCat.Cat") o Harmony não acha.
   Exemplo completo: Exemplo\ArcoIris.cs
 
+Imagens e acessórios
+  Sprite s = CarregarImagem("coroa.png");      // da pasta mods\<Nome>\
+  var a = Acessorio.Criar(s, "Coroa");          // fica no lugar do chapéu
+  a.Deslocamento = new Vector2(0, 20); a.Escala = 1.2f; a.Rotacao = 10;
+  a.NaFrente = true;  a.Visivel = true;  a.Remover();
+  a.Gato = amigo.Gato;                          // põe no gato de um amigo da sala
+  Exemplo completo: Exemplo\MeuAcessorio.cs
+
+Sala com os amigos (aba Amigos do menu)
+  Quem está no mesmo lobby do Bongo Cat e tem PawLoader entra sozinho.
+  Não usa a rede do jogo: é um canal próprio, criptografado com a chave do lobby.
+  Compartilhar("cor", "0.5");                   // manda um valor (null apaga)
+  CompartilharImagem("img", "coroa.png");       // manda um PNG (até 512 KB)
+  public override void AoMudarAmigo(Amigo amigo) {
+      string cor = DoAmigo(amigo, "cor");       // o que ele compartilhou
+      Sprite img = ImagemDoAmigo(amigo, "img"); // pode vir null e chegar depois
+      // amigo.Gato = o gato dele na sua tela (null se escondido)
+  }
+  public override void AoSairAmigo(Amigo amigo) { ...tira o efeito... }
+  O amigo precisa ter o mesmo mod ligado: é o mod dele que desenha.
+  Só compartilhe efeito do seu mod. Nunca itens/skins do jogo.
+
+Texturas sem mod: pasta "assets" do jogo (veja o LEIA.txt de lá).
+
 Regra combinada: só coisa local/visual. Nada que mexa em pontos, itens da
-Steam, ranking, lobby/rede ou que outros jogadores vejam.
+Steam, ranking ou na rede/lobby do jogo. A sala do PawLoader só mostra
+efeitos de mod pra quem também tem o PawLoader.

@@ -9,11 +9,11 @@ Carregador de mods pro **Bongo Cat** (Steam). Instala com um .exe só, e cada mo
 abre o menu do PawLoader, que tem a cara do menu do próprio Bongo Cat e segue o
 tema de interface que você estiver usando.
 
-> Combinado do projeto: mods são só pra coisas na **sua** tela (visual, sons,
-> informação). Nada de mexer em pontos, baús/itens da Steam, ranking, lobby ou
-> no que o jogo manda pros outros jogadores. Isso é trapaça e pode dar ban na Steam.
-> Por isso o PawLoader não tem nada de rede: quem quiser ver o efeito de um mod
-> instala o mesmo `.dll`.
+> Combinado do projeto: mods são só visuais. Nada de mexer em pontos, baús/itens
+> da Steam, ranking, ou na rede e nos lobbies do próprio jogo. Isso é trapaça e pode
+> dar ban na Steam. O PawLoader nunca fala com a rede do jogo. A **sala com os
+> amigos** dele (abaixo) só mostra efeitos de mod pra amigos que também têm
+> PawLoader; quem não tem não vê nada diferente.
 
 ## Instalar
 
@@ -36,6 +36,7 @@ BongoCat/
   BepInEx/plugins/PawLoader/           o PawLoader
   mods/                                seus mods (.dll) e mods/config/ (configs)
   CriarMod/                            kit pra fazer mod sem instalar nada
+  assets/                              texturas personalizadas (PNG com nome de sprite do jogo)
 ```
 
 Nenhum arquivo do jogo é alterado.
@@ -48,6 +49,37 @@ Nenhum arquivo do jogo é alterado.
 - A aba da engrenagem muda o atalho (dá pra gravar qualquer combinação), o tamanho do menu e o aviso de quando o jogo abre.
 - Configs ficam em `mods/config/<NomeDoMod>.cfg` (dá pra editar no Bloco de Notas).
 - Log: `BepInEx/LogOutput.log`. Se o BepInEx nem iniciar, o erro fica em `preloader_*.log` na pasta do jogo.
+
+## Sala com os amigos
+
+Amigos no mesmo lobby do multiplayer do Bongo Cat que também têm PawLoader veem
+os efeitos de mod uns dos outros (por exemplo o Custom Accessory e o Rainbow Cat).
+
+1. Cada amigo instala o PawLoader com o mesmo `.exe`.
+2. Entrem no mesmo lobby do Bongo Cat, como sempre.
+3. Pronto: a sala conecta sozinha, sem código. A aba **Amigos** do menu mostra quem tem PawLoader.
+
+Todo mundo precisa ter os mesmos mods ligados, porque é o mod de cada um que
+desenha o efeito. Por dentro: o PawLoader usa um canal próprio (servidores MQTT
+públicos, listados em `BepInEx/config/br.pedroaires.pawloader.cfg`, seção `Sala`).
+A sala e a chave vêm do lobby onde você está, então só quem está nele consegue ler,
+e tudo sai do PC criptografado (AES). Nada passa pelos servidores do jogo. Itens e
+skins do jogo nunca são compartilhados, só o que os mods mandam. Desliga na aba Amigos.
+
+## Texturas personalizadas (sem mod)
+
+Coloque um PNG na pasta `assets` do jogo com o **mesmo nome de um sprite do jogo**
+e ele troca esse sprite, só na sua tela. O gato padrão é `CatLeft.png`,
+`CatLeftPunch.png`, `CatRight.png` e `CatRightPunch.png` (toda skin segue
+`<Nome>Left`, `<Nome>LeftPunch`, `<Nome>Right`, `<Nome>RightPunch`).
+
+- Menu > engrenagem > **Exportar texturas do jogo** grava `assets/_sprite_names.txt`
+  (todos os nomes e tamanhos) e uma cópia PNG de cada um em `assets/_game_textures/`
+  pra usar de molde.
+- Subpastas funcionam (`assets/MeuPack/CatLeft.png`). O PawLoader confere a pasta a
+  cada 2 segundos, então dá pra editar com o jogo aberto. Apague o PNG pra desfazer.
+- PNG com outra resolução fica do mesmo tamanho na tela.
+- Texturas personalizadas nunca são mandadas pra ninguém.
 
 ## Fazer um mod
 
@@ -176,6 +208,25 @@ com barras de posição, tamanho e rotação.
 Não use isso pra mostrar item pago do jogo que você não tem: é o tipo de coisa
 que a regra do projeto proíbe.
 
+### Compartilhar com a sala
+
+```csharp
+Compartilhar("cor", "0.5");                   // manda um valor pra sala (null apaga)
+CompartilharImagem("img", "coroa.png");       // manda um PNG da pasta do mod (até 512 KB)
+
+public override void AoMudarAmigo(Amigo amigo)    // um amigo entrou ou mudou algo
+{
+    string cor = DoAmigo(amigo, "cor");           // o que ele compartilhou com este mesmo mod
+    Sprite img = ImagemDoAmigo(amigo, "img");     // pode vir null; isto roda de novo quando chegar
+    // amigo.Gato = o gato dele na sua tela (null se escondido), amigo.Nome = o nome
+}
+public override void AoSairAmigo(Amigo amigo) { /* tira o efeito dele */ }
+```
+
+Os valores são separados por mod, então dois mods nunca se misturam.
+`Acessorio.Criar(sprite, "nome", amigo.Gato)` põe um acessório no gato de um amigo.
+Os dois exemplos usam isso.
+
 ### Harmony
 
 [Harmony](https://harmony.pardeike.net/) roda código seu antes ou depois de
@@ -248,6 +299,8 @@ mcs -target:library -nostdlib -noconfig -r:$L/mscorlib.dll -r:$L/PawLoader.Syste
   -r:$G/UnityEngine.CoreModule.dll -r:$G/UnityEngine.UI.dll -r:$G/Unity.TextMeshPro.dll \
   -r:$G/UnityEngine.UIModule.dll -r:$G/UnityEngine.InputLegacyModule.dll \
   -r:$G/UnityEngine.TextRenderingModule.dll -r:$G/UnityEngine.IMGUIModule.dll -r:$G/UnityEngine.dll \
+  -r:$G/UnityEngine.ImageConversionModule.dll -r:$G/Assembly-CSharp.dll \
+  -r:$G/Heathen.Steamworks.dll -r:$G/com.rlabrecque.steamworks.net.dll \
   -resource:icone.raw,PawLoader.icone.raw -out:PawLoader.dll src/Loader/*.cs
 ```
 

@@ -26,12 +26,13 @@ namespace PawLoader
 
         Canvas _canvas;
         CanvasScaler _scaler;
-        RectTransform _raiz, _janela, _listaMods, _paginaMods, _paginaConfig, _toast;
+        RectTransform _raiz, _janela, _listaMods, _paginaMods, _paginaConfig, _paginaAmigos, _listaMembros, _toast;
         CanvasGroup _grupoJanela, _grupoToast;
         TextMeshProUGUI _subtitulo, _status, _toastTxt, _atalhoAtual, _gravarTxt;
-        RectTransform _balao; CanvasGroup _grupoBalao; Image _abaModsImg, _abaConfigImg;
+        RectTransform _balao; CanvasGroup _grupoBalao; Image _abaModsImg, _abaConfigImg, _abaAmigosImg;
+        int _aba; int _versaoMembros = -1;
         UiClique _abaMods, _abaConfig;
-        bool _construido, _naConfig, _posicionada;
+        bool _construido, _posicionada;
         int _tentativas;
         float _anim;
 
@@ -235,12 +236,12 @@ namespace PawLoader
                 // idioma mudou: monta o menu de novo no mesmo lugar
                 _reconstruir = false;
                 Vector2 pos = _janela.anchoredPosition;
-                bool naConfig = _naConfig;
+                int aba = _aba;
                 Destroy(_raiz.gameObject);
-                _raiz = null; _listaMods = null; _subtitulo = null; _atalhoAtual = null;
+                _raiz = null; _listaMods = null; _subtitulo = null; _atalhoAtual = null; _listaMembros = null; _versaoMembros = -1;
                 _construido = false;
                 TentarConstruir();
-                if (_construido) { _janela.anchoredPosition = pos; MostrarAba(naConfig); _anim = Aberto ? 1f : 0f; }
+                if (_construido) { _janela.anchoredPosition = pos; MostrarAba(aba); _anim = Aberto ? 1f : 0f; }
             }
             if (!_construido) TentarConstruir();
             bool animando = false;
@@ -404,7 +405,7 @@ namespace PawLoader
             _toast.gameObject.SetActive(false);
             _balao.gameObject.SetActive(false);
             AtualizarTextosAtalho();
-            MostrarAba(false);
+            MostrarAba(0);
         }
 
         void ConstruirToast()
@@ -454,8 +455,9 @@ namespace PawLoader
             else Ui.Encher(pagina.rectTransform, 10, 10, 10, 54);
 
             // ---- abas (no alto, como as do jogo) ----
-            _abaModsImg = Aba(43, Ui.Icone, false, () => MostrarAba(false));
-            _abaConfigImg = Aba(87, Tema.IconeConfig.Achou ? Tema.IconeConfig.Sprite : null, true, () => MostrarAba(true));
+            _abaModsImg = Aba(43, Ui.Icone, false, () => MostrarAba(0));
+            _abaAmigosImg = Aba(87, Tema.IconeAmigos.Achou ? Tema.IconeAmigos.Sprite : null, true, () => MostrarAba(1), "+");
+            _abaConfigImg = Aba(131, Tema.IconeConfig.Achou ? Tema.IconeConfig.Sprite : null, true, () => MostrarAba(2));
 
             // ---- fechar (bolinha no canto, igual ao do jogo) ----
             var fechar = Ui.Novo("Fechar", _janela);
@@ -478,7 +480,9 @@ namespace PawLoader
             // ---- páginas (mesma área do conteúdo do menu do jogo: 244 x 254) ----
             _paginaMods = Pagina("PaginaMods");
             _paginaConfig = Pagina("PaginaConfig");
+            _paginaAmigos = Pagina("PaginaAmigos");
             ConstruirPaginaMods();
+            ConstruirPaginaAmigos();
             ConstruirPaginaConfig();
 
             // ---- rodapé ----
@@ -523,7 +527,7 @@ namespace PawLoader
             return p;
         }
 
-        Image Aba(float x, Sprite icone, bool reservaTexto, Action aoClicar)
+        Image Aba(float x, Sprite icone, bool reservaTexto, Action aoClicar, string textoReserva = "Cfg")
         {
             var img = Tema.Imagem(_janela, "Aba", Tema.Aba, Tema.Rosa, 8);
             img.raycastTarget = true;
@@ -540,7 +544,7 @@ namespace PawLoader
             }
             else if (reservaTexto)
             {
-                var t = Tema.Escrever(rt, "Cfg", Tema.TextoBotao, 11, TextAlignmentOptions.Center);
+                var t = Tema.Escrever(rt, textoReserva, Tema.TextoBotao, 11, TextAlignmentOptions.Center);
                 Ui.Encher(t.rectTransform);
             }
             var c = img.gameObject.AddComponent<UiClique>();
@@ -548,13 +552,15 @@ namespace PawLoader
             return img;
         }
 
-        void MostrarAba(bool config)
+        void MostrarAba(int aba)
         {
-            _naConfig = config;
-            _paginaMods.gameObject.SetActive(!config);
-            _paginaConfig.gameObject.SetActive(config);
-            PintarAba(_abaModsImg, !config);
-            PintarAba(_abaConfigImg, config);
+            _aba = aba;
+            _paginaMods.gameObject.SetActive(aba == 0);
+            _paginaAmigos.gameObject.SetActive(aba == 1);
+            _paginaConfig.gameObject.SetActive(aba == 2);
+            PintarAba(_abaModsImg, aba == 0);
+            PintarAba(_abaAmigosImg, aba == 1);
+            PintarAba(_abaConfigImg, aba == 2);
         }
 
         static void PintarAba(Image aba, bool ativa)
@@ -572,8 +578,9 @@ namespace PawLoader
         void RepintarTema()
         {
             if (_abaModsImg == null) return;
-            PintarAba(_abaModsImg, !_naConfig);
-            PintarAba(_abaConfigImg, _naConfig);
+            PintarAba(_abaModsImg, _aba == 0);
+            PintarAba(_abaAmigosImg, _aba == 1);
+            PintarAba(_abaConfigImg, _aba == 2);
         }
 
         /// <summary>Cabeçalho igual ao do jogo: "PawLoader > Mods".</summary>
@@ -687,6 +694,65 @@ namespace PawLoader
             foreach (var info in Loader.Mods) CardMod.Criar(_listaMods, info);
         }
 
+        // ---------------- página Amigos (sala) ----------------
+        void ConstruirPaginaAmigos()
+        {
+            Cabecalho(_paginaAmigos, Txt.L("Friends", "Amigos"), false);
+            var cont = Rolagem(_paginaAmigos, 22, 0);
+
+            var o = Secao(cont, Txt.L("Friends room", "Sala com os amigos"));
+            o.Chave(Txt.L("See and share mod effects with friends in my lobby", "Ver e mostrar efeitos de mod com os amigos do meu lobby"),
+                () => Loader.Instancia.CfgSala.Value, v => Loader.Instancia.CfgSala.Value = v);
+            var estado = Tema.Escrever(o.Pai, "", Tema.Pequeno, 10.5f);
+            var at = estado.gameObject.AddComponent<UiAtualizar>();
+            at.Acao = () => { string t = Sala.Estado; if (estado.text != t) estado.text = t; };
+
+            o = Secao(cont, Txt.L("People in your lobby", "Quem está no seu lobby"));
+            _listaMembros = (RectTransform)o.Pai;
+            var sentinela = Ui.Novo("Lista", _listaMembros);
+            Ui.Coluna(sentinela.gameObject, 0, 0, 0, 0, 3);
+            Ui.Tam(sentinela, -1, -1);
+            var lat = sentinela.gameObject.AddComponent<UiAtualizar>();
+            lat.Acao = () => AtualizarMembros(sentinela);
+
+            o = Secao(cont, Txt.L("How it works", "Como funciona"));
+            o.Texto(Txt.L("1. Each friend installs PawLoader (the same .exe) and keeps the same mods turned on.",
+                          "1. Cada amigo instala o PawLoader (o mesmo .exe) e deixa os mesmos mods ligados."));
+            o.Texto(Txt.L("2. Join the same lobby in Bongo Cat's multiplayer, like always. The room connects by itself, no code needed.",
+                          "2. Entrem no mesmo lobby do multiplayer do Bongo Cat, como sempre. A sala conecta sozinha, sem código."));
+            o.Texto(Txt.L("3. Your accessory and effects show on your cat on their screen, and theirs on yours.",
+                          "3. Seu acessório e efeitos aparecem no seu gato na tela deles, e os deles na sua."));
+            o.Texto(Txt.L("Only people with PawLoader see it. It does not go through the game's network and never shares game items: only what the mods make.",
+                          "Só quem tem PawLoader vê. Não passa pela rede do jogo e nunca compartilha itens do jogo: só o que os mods fazem."));
+        }
+
+        void AtualizarMembros(RectTransform lista)
+        {
+            if (_versaoMembros == Sala.VersaoMembros && lista.childCount > 0) return;
+            _versaoMembros = Sala.VersaoMembros;
+            for (int i = lista.childCount - 1; i >= 0; i--)
+            {
+                var c = lista.GetChild(i).gameObject;
+                c.transform.SetParent(null, false);
+                Destroy(c);
+            }
+            if (Sala.Membros.Count == 0)
+            {
+                Tema.Escrever(lista, Sala.NoLobby ? Txt.L("Just you for now.", "Só você por enquanto.") : Txt.L("You are not in a lobby.", "Você não está num lobby."), Tema.Pequeno, 10.5f);
+                return;
+            }
+            foreach (var m in Sala.Membros)
+            {
+                var linha = Ui.Linha(lista, 6);
+                var n = Tema.Escrever(linha, m.Nome, Tema.Texto, 11.5f);
+                n.textWrappingMode = TextWrappingModes.NoWrap;
+                n.overflowMode = TextOverflowModes.Ellipsis;
+                Ui.Tam(n, -1, -1, 1);
+                var t = Tema.Escrever(linha, m.TemPawLoader ? "PawLoader" : Txt.L("no PawLoader", "sem PawLoader"), Tema.Pequeno, 10, TextAlignmentOptions.Right);
+                if (!m.TemPawLoader) t.alpha = 0.6f;
+            }
+        }
+
         // ---------------- página Configurações ----------------
         void ConstruirPaginaConfig()
         {
@@ -719,6 +785,29 @@ namespace PawLoader
             var barra = o.Pai.GetComponentsInChildren<UiBarra>(true);
             if (barra.Length > 0) barra[barra.Length - 1].Formatar = v => Mathf.RoundToInt(v * 100) + "%";
             o.Botao(Txt.L("Same as the game menu", "Igual ao menu do jogo"), () => Loader.Instancia.CfgEscala.Value = 1f);
+
+            o = Secao(cont, Txt.L("Custom textures", "Texturas personalizadas"));
+            o.Texto(Txt.L("Put a PNG with the same name as a game image in the \"assets\" folder and it replaces it, only on your screen. The default cat is CatLeft, CatLeftPunch, CatRight and CatRightPunch.",
+                          "Coloque um PNG com o mesmo nome de uma imagem do jogo na pasta \"assets\" e ele troca ela, só na sua tela. O gato padrão é CatLeft, CatLeftPunch, CatRight e CatRightPunch."));
+            var tq = Tema.Escrever(o.Pai, "", Tema.Pequeno, 10.5f);
+            var tqa = tq.gameObject.AddComponent<UiAtualizar>();
+            tqa.Acao = () =>
+            {
+                string t = Txt.L("Custom images in use: ", "Imagens trocadas: ") + Texturas.Quantas;
+                if (Texturas.ProgressoExportar != null) t += "\n" + Txt.L("Export: ", "Exportar: ") + Texturas.ProgressoExportar;
+                if (tq.text != t) tq.text = t;
+            };
+            o.Botao(Txt.L("Open assets folder", "Abrir pasta assets"), () =>
+            {
+                try { Process.Start("explorer.exe", "\"" + Texturas.Pasta + "\""); }
+                catch (Exception ex) { Status(ex.Message, true); }
+            });
+            o.Botao(Txt.L("Export game textures (names + PNGs)", "Exportar texturas do jogo (nomes + PNGs)"), () =>
+            {
+                Texturas.Exportar(this);
+                Status(Txt.L("Exporting to assets\\_game_textures...", "Exportando pra assets\\_game_textures..."), false);
+            });
+            o.Botao(Txt.L("Reload textures now", "Recarregar texturas agora"), () => { Texturas.Recarregar(); Status(Txt.L("Textures reloaded.", "Texturas recarregadas."), false); });
 
             o = Secao(cont, Txt.L("General", "Geral"));
             o.Chave(Txt.L("Notice when the game starts", "Aviso quando o jogo abre"), () => Loader.Instancia.CfgAviso.Value, v => Loader.Instancia.CfgAviso.Value = v);
