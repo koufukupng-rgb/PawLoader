@@ -218,6 +218,54 @@ namespace PawLoader
         }
 
         int _versaoConflitos = -1;
+        int _versaoTopo = -1;
+
+        int FilhosEsperados()
+        {
+            return Math.Max(1, Loader.Mods.Count) + Dependencias.Lista.Count + (Atualizacao.Nova != null ? 1 : 0);
+        }
+
+        /// <summary>Cartão no topo da lista (versão nova, dependência faltando).</summary>
+        RectTransform CartaoTopo(Color cor)
+        {
+            var card = Tema.Imagem(_listaMods, "Topo", Tema.Painel, new Color(cor.r, cor.g, cor.b, 0.18f), 6);
+            card.color = new Color(cor.r, cor.g, cor.b, 0.22f);
+            Ui.Coluna(card.gameObject, 8, 8, 6, 7, 4);
+            return card.rectTransform;
+        }
+
+        void ConstruirTopo()
+        {
+            if (Atualizacao.Nova != null)
+            {
+                var c = CartaoTopo(CardMod.CorSelo(Compat.Verde));
+                Tema.Escrever(c, "PawLoader " + Atualizacao.Nova + Txt.L(" is out", " saiu") + " <size=9>(" + Txt.L("you have ", "você tem a ") + Loader.Versao + ")</size>", Tema.Texto, 13);
+                Tema.Escrever(c, Txt.L("Download the new installer, close the game and click Install / Update.", "Baixe o instalador novo, feche o jogo e clique em Instalar / Atualizar."), Tema.Pequeno, 10);
+                var l = Ui.Linha(c, 6);
+                Ui.Tam(Ui.Botao(l, Txt.L("Open download page", "Abrir página de download"), () => Application.OpenURL(Atualizacao.Pagina), true, 22, 10), 170);
+            }
+            foreach (var p in new List<Dependencias.Pendente>(Dependencias.Lista))
+            {
+                var dep = p;
+                var c = CartaoTopo(CardMod.CorSelo(Compat.Amarelo));
+                Tema.Escrever(c, dep.Mod.Nome + Txt.L(" needs ", " precisa de ") + "<b>" + dep.Nome + "</b>", Tema.Texto, 13);
+                Tema.Escrever(c, Txt.L("Download from: ", "Baixar de: ") + dep.Url, Tema.Pequeno, 10);
+                if (dep.Arquivo != null)
+                    Tema.Escrever(c, Txt.L("Saves as: mods\\", "Salva como: mods\\") + dep.Arquivo + Txt.L("  |  Only install if you trust this site: a mod can do anything on your PC.", "  |  Só instale se confiar no site: um mod pode fazer qualquer coisa no seu PC."), Tema.Pequeno, 9);
+                if (dep.Estado != null)
+                {
+                    var e = Tema.Escrever(c, dep.Estado, Tema.Pequeno, 10);
+                    if (!dep.Baixando) e.color = CardMod.CorTexto(Compat.Vermelho);
+                }
+                if (!dep.Baixando)
+                {
+                    var l = Ui.Linha(c, 6);
+                    if (dep.Arquivo != null)
+                        Ui.Tam(Ui.Botao(l, Txt.L("Install", "Instalar"), () => Dependencias.Instalar(dep), true, 22, 10), 90);
+                    Ui.Tam(Ui.Botao(l, Txt.L("Not now", "Agora não"), () => Dependencias.Recusar(dep), false, 22, 10), 90);
+                }
+            }
+        }
 
         static string Hex(Color c) { return "#" + ColorUtility.ToHtmlStringRGB(c); }
 
@@ -355,7 +403,7 @@ namespace PawLoader
             if (_balao.gameObject.activeSelf != balaoVisivel) _balao.gameObject.SetActive(balaoVisivel);
             _grupoBalao.alpha = ab;
 
-            if (_listaMods != null && _listaMods.childCount != Math.Max(1, Loader.Mods.Count)) ReconstruirLista();
+            if (_listaMods != null && (_listaMods.childCount != FilhosEsperados() || _versaoTopo != Dependencias.Versao * 1000 + Atualizacao.Versao)) ReconstruirLista();
             if (_versaoConflitos != Conflitos.Versao) { _versaoConflitos = Conflitos.Versao; AtualizarTextosAtalho(); }
 
             return visivel && _anim < 1f || toastVisivel || balaoVisivel;
@@ -694,6 +742,9 @@ namespace PawLoader
                 c.transform.SetParent(null, false);
                 Destroy(c);
             }
+
+            _versaoTopo = Dependencias.Versao * 1000 + Atualizacao.Versao;
+            ConstruirTopo();
 
             if (Loader.Mods.Count == 0)
             {

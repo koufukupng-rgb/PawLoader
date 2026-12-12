@@ -21,7 +21,9 @@ namespace PawLoader
         /// <summary>Mods que não funcionam junto com este (nome, nome da classe, nome do .dll ou GUID).
         /// Se os dois estiverem ligados, o menu mostra os dois em vermelho.</summary>
         public virtual string[] Incompativeis { get { return null; } }
-        /// <summary>Mods que este precisa pra funcionar (nome, classe, .dll ou GUID). Se faltar, fica vermelho.</summary>
+        /// <summary>Mods que este precisa pra funcionar (nome, classe, .dll ou GUID). Se faltar, fica vermelho.
+        /// Dá pra pôr o link de download depois de uma barra: "OutroMod|https://site.com/OutroMod.dll".
+        /// Aí o PawLoader pergunta ao jogador se quer baixar (só https e só .dll).</summary>
         public virtual string[] Requer { get { return null; } }
 
         // ---- Coisas que o loader entrega pronto ----

@@ -47,6 +47,7 @@ namespace PawLoader
             };
 
             try { Duplicados(mods, add); } catch (Exception e) { Loader.L.LogWarning("Conflitos (duplicados): " + e.Message); }
+            try { LimparDependencias(mods); } catch { }
             try { Declarados(mods, add); } catch (Exception e) { Loader.L.LogWarning("Conflitos (declarados): " + e.Message); }
             try { Patches(mods, add); } catch (Exception e) { Loader.L.LogWarning("Conflitos (Harmony): " + e.Message); }
 
@@ -121,15 +122,26 @@ namespace PawLoader
                         }
                     }
                 }
-                foreach (var req in Requer(m))
+                foreach (var reqBruto in Requer(m))
                 {
+                    string req, url;
+                    Dependencias.Separar(reqBruto, out req, out url);
                     var achou = Achar(mods, req, m).Where(o => o.Componente != null).ToList();
                     if (achou.Count == 0)
-                        add(m, Compat.Vermelho, Txt.L("Needs the mod ", "Precisa do mod ") + req + Txt.L(", which is not in the mods folder.", ", que não está na pasta mods."));
+                    {
+                        add(m, Compat.Vermelho, Txt.L("Needs the mod ", "Precisa do mod ") + req + Txt.L(", which is not in the mods folder", ", que não está na pasta mods")
+                            + (url != null ? Txt.L(" (you can install it at the top of this list).", " (dá pra instalar no topo desta lista).") : "."));
+                        Dependencias.Faltando(m, req, url);
+                    }
                     else if (m.Ligado && !achou.Any(o => o.Ligado))
                         add(m, Compat.Amarelo, Txt.L("Needs ", "Precisa do ") + achou[0].Nome + Txt.L(" turned on.", " ligado."));
                 }
             }
+        }
+
+        static void LimparDependencias(List<InfoMod> mods)
+        {
+            Dependencias.Limpar(nome => Achar(mods, nome, null).Any(o => o.Componente != null));
         }
 
         static IEnumerable<string> Incompativeis(InfoMod m)

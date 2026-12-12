@@ -11,7 +11,7 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("PawLoader")]
-[assembly: AssemblyVersion("1.4.0.0")]
+[assembly: AssemblyVersion("1.5.0.0")]
 
 namespace BongoModsInstalador
 {
@@ -55,7 +55,7 @@ namespace BongoModsInstalador
         // arquivos e pastas que o loader põe na pasta do jogo (o resto do jogo nunca é tocado)
         static readonly string[] ArquivosRaiz = { "winhttp.dll", "doorstop_config.ini", ".doorstop_version", "changelog.txt" };
         const string PastaBep = "BepInEx";
-        const string Versao = "1.4.0";
+        const string Versao = "1.5.0";
         const string SteamAppId = "3419430";
 
         public Janela()

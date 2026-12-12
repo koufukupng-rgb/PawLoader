@@ -9,11 +9,11 @@ Carregador de mods pro **Bongo Cat** (Steam). Instala com um .exe só, e cada mo
 abre o menu do PawLoader, que tem a cara do menu do próprio Bongo Cat e segue o
 tema de interface que você estiver usando.
 
-> Combinado do projeto: mods são só visuais. Nada de mexer em pontos, baús/itens
-> da Steam, ranking, ou na rede e nos lobbies do próprio jogo. Isso é trapaça e pode
-> dar ban na Steam. O PawLoader nunca fala com a rede do jogo. A **sala com os
-> amigos** dele (abaixo) só mostra efeitos de mod pra amigos que também têm
-> PawLoader; quem não tem não vê nada diferente.
+> Plataforma livre, igual ao BepInEx: um mod pode mexer em qualquer coisa do jogo
+> (Harmony, `AccessTools`, `Traverse`, plugins BepInEx normais). Só cuidado com o
+> que é online: ranking, conquistas e itens ficam nos servidores da Steam, e mexer
+> neles pode dar ban na conta. A **sala com os amigos** (abaixo) só mostra efeitos
+> de mod pra quem também tem PawLoader, e nunca manda textura que pareça skin paga.
 
 ## Instalar
 
@@ -216,8 +216,24 @@ Exemplo pronto: **Custom Accessory** ([`src/Exemplos/MeuAcessorio.cs`](src/Exemp
 que já vem instalado: jogue PNGs em `mods/Custom Accessory/` e escolha no menu,
 com barras de posição, tamanho e rotação.
 
-Não use isso pra mostrar item pago do jogo que você não tem: é o tipo de coisa
-que a regra do projeto proíbe.
+A sala não manda pros amigos texturas que pareçam skin paga do jogo.
+
+### Compatibilidade, dependências e atualização
+Cada mod no menu tem um selo: **verde** (compatível), **amarelo** (possível conflito:
+dois mods mexem no mesmo método do jogo, falta ligar um mod necessário, o .dll só
+carregou pela metade) ou **vermelho** (incompatível: mesmo mod duas vezes, falta mod
+obrigatório, declarado incompatível com outro que está ligado, ou dois mods
+substituindo o mesmo método). No seu mod:
+
+```csharp
+public override string[] Incompativeis { get { return new[] { "OutroMod" }; } }
+public override string[] Requer { get { return new[] { "LibMod|https://site.com/LibMod.dll" }; } }
+```
+
+Com um link depois do `|`, o PawLoader mostra o link inteiro e pergunta se o jogador
+quer instalar (só https, só .dll .NET, até 20 MB). Ele também olha as releases deste
+repositório uma vez por início e avisa quando sai versão nova (`AvisarVersaoNova` no
+config desliga).
 
 ### Compartilhar com a sala
 

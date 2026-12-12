@@ -9,6 +9,11 @@ mod is one `.dll` file you drop into the game's `mods` folder. In game,
 **Ctrl+Shift+M** opens the PawLoader menu, which looks like Bongo Cat's own menu
 and follows whatever UI theme you have equipped.
 
+> Open platform, like BepInEx: a mod can change anything in the game (Harmony,
+> `AccessTools`, `Traverse`, regular BepInEx plugins). Just be careful with online
+> things: leaderboards, achievements and items live on Steam's servers, and messing
+> with them can get your account banned.
+
 ## Install
 
 <p align="center"><img src="docs/instalador.png" width="420" alt="installer"></p>
@@ -212,8 +217,24 @@ already installed: drop PNGs into `mods/Custom Accessory/` and pick them in the 
 with sliders for position, size and rotation, or "Move with the mouse". The position
 is saved per skin (`mods/Custom Accessory/posicoes.txt`), because every cat model has its head in a different place.
 
-Do not use this to show paid game items you do not own: that is the kind of
-thing the project rule forbids.
+The friends room never sends textures that look like a paid game skin.
+
+### Compatibility, dependencies and updates
+Every mod in the menu gets a badge: **green** (compatible), **yellow** (possible
+conflict: two mods patch the same game method, a needed mod is off, the .dll only
+half loaded) or **red** (incompatible: same mod twice, missing required mod, declared
+incompatible with another mod that is on, or two mods replacing the same method).
+Declare it in your mod:
+
+```csharp
+public override string[] Incompativeis { get { return new[] { "OtherMod" }; } }
+public override string[] Requer { get { return new[] { "LibMod|https://example.com/LibMod.dll" }; } }
+```
+
+With a link after `|`, PawLoader shows the full link and asks the player whether to
+install it (https only, .NET .dll only, up to 20 MB). PawLoader also checks this
+repo's GitHub releases once per start and tells you when a new version is out
+(`AvisarVersaoNova` in the config turns it off).
 
 ### Sharing with the friends room
 

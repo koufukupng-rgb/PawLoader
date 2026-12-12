@@ -39,7 +39,7 @@ namespace PawLoader
     public class Loader : BaseUnityPlugin
     {
         public const string Guid = "br.pedroaires.pawloader";
-        public const string Versao = "1.4.0";
+        public const string Versao = "1.5.0";
 
         public static Loader Instancia;
         public static readonly List<InfoMod> Mods = new List<InfoMod>();
@@ -55,6 +55,7 @@ namespace PawLoader
         internal ConfigEntry<string> CfgServidores;
         internal ConfigEntry<string> CfgEscondidos;
         internal ConfigEntry<bool> CfgTexturasSala;
+        internal ConfigEntry<bool> CfgChecarVersao;
 
         static readonly HashSet<string> _carregados = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         static HashSet<string> _desligados = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -81,6 +82,8 @@ namespace PawLoader
                 "Steam IDs whose mod effects you hid in the Friends tab. / Quem você escondeu na aba Amigos.");
             CfgTexturasSala = Config.Bind("Sala", "MandarTexturas", true,
                 "Send your custom textures (assets folder) for your own cat to friends in the room.");
+            CfgChecarVersao = Config.Bind("Menu", "AvisarVersaoNova", true,
+                "Checks GitHub once when the game opens and tells you when a new PawLoader is out. / Avisa quando sai versão nova.");
             PastaMods = Path.Combine(Paths.GameRootPath, "mods");
             PastaConfig = Path.Combine(PastaMods, "config");
             Directory.CreateDirectory(PastaMods);
@@ -283,6 +286,8 @@ namespace PawLoader
 
         void Update()
         {
+            Web.Atualizar();
+            Atualizacao.Checar();
             Jogo.Aplicar();
             if (Menu.Aberto) Conflitos.Talvez();
             if (!Jogo.Pronto) return;

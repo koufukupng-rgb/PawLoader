@@ -103,6 +103,20 @@ Sala com os amigos (aba Amigos do menu)
 
 Texturas sem mod: pasta "assets" do jogo (veja o LEIA.txt de lá).
 
-Regra combinada: só coisa local/visual. Nada que mexa em pontos, itens da
-Steam, ranking ou na rede/lobby do jogo. A sala do PawLoader só mostra
-efeitos de mod pra quem também tem o PawLoader.
+Acesso livre (igual ao BepInEx)
+  O mod pode mexer em tudo do jogo: qualquer classe do Assembly-CSharp,
+  métodos privados, campos, UI, sons, entrada, o que quiser.
+  - Harmony (já vem pronto no mod): [HarmonyPatch] com Prefix, Postfix,
+    Transpiler e Finalizer em qualquer método. Desliga sozinho com o mod.
+  - AccessTools.Field / AccessTools.Method / Traverse.Create(obj) leem e
+    chamam coisas privadas sem precisar de nada extra.
+  - Plugin BepInEx normal (BaseUnityPlugin) também carrega da pasta mods.
+  Cuidado só com o que é online: ranking, conquistas e itens da Steam ficam
+  nos servidores da Steam, e mexer neles pode dar ban na conta.
+  A sala do PawLoader continua sem mandar textura que pareça skin paga.
+
+Dependências com download
+  public override string[] Requer { get { return new[] {
+      "OutroMod|https://site.com/OutroMod.dll" }; } }
+  Se o OutroMod não estiver na pasta, o menu mostra o link inteiro e
+  pergunta se o jogador quer instalar. Só https, só .dll .NET, até 20 MB.
