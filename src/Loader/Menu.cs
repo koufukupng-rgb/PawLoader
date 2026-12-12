@@ -213,8 +213,23 @@ namespace PawLoader
 
         void AtualizarTextosAtalho()
         {
-            if (_subtitulo != null) _subtitulo.text = "v" + Loader.Versao + "  |  " + _atalhoTexto + Txt.L(" opens and closes", " abre e fecha");
+            if (_subtitulo != null) _subtitulo.text = "v" + Loader.Versao + "  |  " + _atalhoTexto + Txt.L(" opens and closes", " abre e fecha") + ResumoConflitos();
             if (_atalhoAtual != null) _atalhoAtual.text = Txt.L("Current: <b>", "Atual: <b>") + _atalhoTexto + "</b>";
+        }
+
+        int _versaoConflitos = -1;
+
+        static string Hex(Color c) { return "#" + ColorUtility.ToHtmlStringRGB(c); }
+
+        /// <summary>"  |  3 ok  1 aviso  1 incompatível" com as cores.</summary>
+        static string ResumoConflitos()
+        {
+            if (Loader.Mods.Count == 0) return "";
+            int v = Conflitos.Contar(Compat.Verde), a = Conflitos.Contar(Compat.Amarelo), r = Conflitos.Contar(Compat.Vermelho);
+            string s = "  |  <color=" + Hex(CardMod.CorTexto(Compat.Verde)) + ">" + v + " ok</color>";
+            if (a > 0) s += "  <color=" + Hex(CardMod.CorTexto(Compat.Amarelo)) + ">" + a + Txt.L(a == 1 ? " warning" : " warnings", a == 1 ? " aviso" : " avisos") + "</color>";
+            if (r > 0) s += "  <color=" + Hex(CardMod.CorTexto(Compat.Vermelho)) + ">" + r + Txt.L(" incompatible", r == 1 ? " incompatível" : " incompatíveis") + "</color>";
+            return s;
         }
 
         // =====================================================================
@@ -341,6 +356,7 @@ namespace PawLoader
             _grupoBalao.alpha = ab;
 
             if (_listaMods != null && _listaMods.childCount != Math.Max(1, Loader.Mods.Count)) ReconstruirLista();
+            if (_versaoConflitos != Conflitos.Versao) { _versaoConflitos = Conflitos.Versao; AtualizarTextosAtalho(); }
 
             return visivel && _anim < 1f || toastVisivel || balaoVisivel;
         }
@@ -664,6 +680,7 @@ namespace PawLoader
         void ProcurarNovos()
         {
             int n = Loader.Instancia.CarregarNovos();
+            Conflitos.Analisar();
             Status(n == 0 ? Txt.L("No new mods in the folder.", "Nenhum mod novo na pasta.") : n == 1 ? Txt.L("1 new mod loaded!", "1 mod novo carregado!") : n + Txt.L(" new mods loaded!", " mods novos carregados!"), false);
             ReconstruirLista();
         }
@@ -846,7 +863,9 @@ namespace PawLoader
     public class CardMod : MonoBehaviour
     {
         InfoMod _info;
-        TextMeshProUGUI _erro, _txtOpcoes;
+        TextMeshProUGUI _erro, _txtOpcoes, _selo, _motivos;
+        Image _fundoSelo;
+        int _versaoConflitos = -1;
         GameObject _botaoOpcoes, _area;
         CanvasGroup _grupo;
         bool _temOpcoes, _montadas;
@@ -866,8 +885,21 @@ namespace PawLoader
             var nome = Tema.Escrever(linha, info.Nome + versao, Tema.Texto, 13);
             Ui.Tam(nome, -1, -1, 1);
 
+            // selo de compatibilidade: verde / amarelo / vermelho
+            c._fundoSelo = Ui.Caixa(linha, "Compat", CorSelo(info.Compat), 7);
+            var hs = c._fundoSelo.gameObject.AddComponent<HorizontalLayoutGroup>();
+            hs.padding = new RectOffset(7, 7, 2, 2);
+            hs.childControlWidth = true; hs.childControlHeight = true;
+            hs.childForceExpandWidth = false; hs.childForceExpandHeight = false;
+            hs.childAlignment = TextAnchor.MiddleCenter;
+            c._selo = Ui.Texto(c._fundoSelo.transform, "", 9, Color.white, true, TextAlignmentOptions.Center);
+            c._selo.textWrappingMode = TextWrappingModes.NoWrap;
+
             Tema.Escrever(card.transform, Txt.L("by ", "por ") + info.Autor + "  |  " + System.IO.Path.GetFileName(info.Arquivo), Tema.Pequeno, 9);
             if (!string.IsNullOrEmpty(info.Descricao)) Tema.Escrever(card.transform, info.Descricao, Tema.Pequeno, 10);
+            c._motivos = Tema.Escrever(card.transform, "", Tema.Pequeno, 10);
+            c._motivos.gameObject.SetActive(false);
+            c.PintarCompat();
             c._erro = Tema.Escrever(card.transform, "", Tema.Pequeno, 10);
             c._erro.color = Tema.Erro;
             c._erro.gameObject.SetActive(false);
@@ -888,6 +920,43 @@ namespace PawLoader
             }
         }
 
+        internal static Color CorSelo(Compat c)
+        {
+            switch (c)
+            {
+                case Compat.Vermelho: return new Color(0.80f, 0.25f, 0.22f);
+                case Compat.Amarelo: return new Color(0.93f, 0.66f, 0.12f);
+                default: return new Color(0.30f, 0.65f, 0.32f);
+            }
+        }
+
+        /// <summary>Versão mais escura, pra ler bem em cima do fundo claro do menu.</summary>
+        internal static Color CorTexto(Compat c)
+        {
+            switch (c)
+            {
+                case Compat.Vermelho: return new Color(0.75f, 0.18f, 0.15f);
+                case Compat.Amarelo: return new Color(0.72f, 0.47f, 0.0f);
+                default: return new Color(0.22f, 0.55f, 0.25f);
+            }
+        }
+
+        void PintarCompat()
+        {
+            _versaoConflitos = Conflitos.Versao;
+            _fundoSelo.color = CorSelo(_info.Compat);
+            _selo.text = _info.Compat == Compat.Vermelho ? Txt.L("Incompatible", "Incompatível")
+                       : _info.Compat == Compat.Amarelo ? Txt.L("Possible conflict", "Possível conflito")
+                       : Txt.L("Compatible", "Compatível");
+            bool tem = _info.Motivos != null && _info.Motivos.Count > 0;
+            if (_motivos.gameObject.activeSelf != tem) _motivos.gameObject.SetActive(tem);
+            if (tem)
+            {
+                _motivos.color = CorTexto(_info.Compat);
+                _motivos.text = "- " + string.Join("\n- ", _info.Motivos.ToArray());
+            }
+        }
+
         static bool TemOpcoes(PawMod mod)
         {
             var m = mod.GetType().GetMethod("CriarOpcoes", new[] { typeof(Opcoes) });
@@ -899,6 +968,8 @@ namespace PawLoader
             // desligado fica meio apagado, como as opções desativadas do jogo
             float alvo = _info.Ligado || _info.Componente == null ? 1f : 0.6f;
             _grupo.alpha = Mathf.Lerp(_grupo.alpha, alvo, Mathf.Min(1f, Time.unscaledDeltaTime * 12f));
+
+            if (_versaoConflitos != Conflitos.Versao) PintarCompat();
 
             bool temErro = _info.Erro != null;
             if (_erro.gameObject.activeSelf != temErro) _erro.gameObject.SetActive(temErro);

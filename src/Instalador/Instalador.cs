@@ -11,7 +11,7 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("PawLoader")]
-[assembly: AssemblyVersion("1.3.1.0")]
+[assembly: AssemblyVersion("1.4.0.0")]
 
 namespace BongoModsInstalador
 {
@@ -50,12 +50,13 @@ namespace BongoModsInstalador
         Label _estado;
         Bolinha _bolinha;
         TextBox _log;
-        Redondo _instalar, _desinstalar, _abrirMods, _procurar, _abrirAssets;
+        Redondo _instalar, _desinstalar, _abrirMods, _procurar, _abrirAssets, _iniciar;
 
         // arquivos e pastas que o loader põe na pasta do jogo (o resto do jogo nunca é tocado)
         static readonly string[] ArquivosRaiz = { "winhttp.dll", "doorstop_config.ini", ".doorstop_version", "changelog.txt" };
         const string PastaBep = "BepInEx";
-        const string Versao = "1.3.1";
+        const string Versao = "1.4.0";
+        const string SteamAppId = "3419430";
 
         public Janela()
         {
@@ -95,8 +96,10 @@ namespace BongoModsInstalador
             cartao.Controls.AddRange(new Control[] { lPasta, caixaPasta, _procurar, _bolinha, _estado });
 
             // ---- botões ----
-            _instalar = new Redondo { Text = L("Install / Update", "Instalar / Atualizar"), Location = new Point(18, 252), Size = new Size(564, 50),
+            _instalar = new Redondo { Text = L("Install / Update", "Instalar / Atualizar"), Location = new Point(18, 252), Size = new Size(370, 50),
                 Cor = Vermelho, CorTexto = Color.White, Font = new Font("Segoe UI", 13f, FontStyle.Bold) };
+            _iniciar = new Redondo { Text = L("Start Bongo Cat", "Iniciar Bongo Cat"), Location = new Point(400, 252), Size = new Size(182, 50),
+                Cor = Verde, CorTexto = Color.White, Font = new Font("Segoe UI", 11f, FontStyle.Bold) };
             _abrirMods = new Redondo { Text = L("Mods folder", "Pasta mods"), Location = new Point(18, 312), Size = new Size(180, 36), Cor = Bege, CorTexto = Texto };
             _abrirAssets = new Redondo { Text = L("Textures folder", "Pasta de texturas"), Location = new Point(210, 312), Size = new Size(180, 36), Cor = Bege, CorTexto = Texto };
             _desinstalar = new Redondo { Text = L("Uninstall", "Desinstalar"), Location = new Point(402, 312), Size = new Size(180, 36), Cor = Bege, CorTexto = VermelhoEscuro };
@@ -110,11 +113,12 @@ namespace BongoModsInstalador
             var dica = new Label { Text = L("In game: Ctrl+Shift+M opens the PawLoader menu.", "No jogo: Ctrl+Shift+M abre o menu do PawLoader."),
                 AutoSize = false, Size = new Size(564, 20), Location = new Point(18, 490), ForeColor = Cinza, Font = new Font("Segoe UI", 9f), TextAlign = ContentAlignment.MiddleCenter };
 
-            Controls.AddRange(new Control[] { topo, cartao, _instalar, _abrirMods, _abrirAssets, _desinstalar, lLog, caixaLog, dica });
+            Controls.AddRange(new Control[] { topo, cartao, _instalar, _iniciar, _abrirMods, _abrirAssets, _desinstalar, lLog, caixaLog, dica });
 
             _procurar.Click += delegate { Procurar(); };
             _instalar.Click += delegate { Executar(Instalar); };
             _desinstalar.Click += delegate { Executar(Desinstalar); };
+            _iniciar.Click += delegate { IniciarJogo(); };
             _abrirMods.Click += delegate { AbrirMods(); };
             _abrirAssets.Click += delegate { AbrirPasta("assets"); };
             _pasta.TextChanged += delegate { AtualizarEstado(); };
@@ -154,6 +158,31 @@ namespace BongoModsInstalador
             _desinstalar.Enabled = Instalado;
             _abrirMods.Enabled = JogoValido;
             _abrirAssets.Enabled = JogoValido;
+            _iniciar.Enabled = JogoValido;
+        }
+
+        /// <summary>Abre o Bongo Cat pela Steam (precisa da Steam pra conquistas, skins e lobby). Se não der, abre o exe direto.</summary>
+        void IniciarJogo()
+        {
+            if (Process.GetProcessesByName("BongoCat").Length > 0)
+            {
+                Log(L("Bongo Cat is already open.", "O Bongo Cat já está aberto."));
+                return;
+            }
+            try
+            {
+                Process.Start(new ProcessStartInfo("steam://rungameid/" + SteamAppId) { UseShellExecute = true });
+                Log(L("Starting Bongo Cat through Steam...", "Iniciando o Bongo Cat pela Steam..."));
+                return;
+            }
+            catch (Exception e) { Log(L("Steam did not answer: ", "A Steam não respondeu: ") + e.Message); }
+            if (!JogoValido) return;
+            try
+            {
+                Process.Start(new ProcessStartInfo(Path.Combine(Jogo, "BongoCat.exe")) { WorkingDirectory = Jogo, UseShellExecute = true });
+                Log(L("Starting BongoCat.exe directly...", "Abrindo o BongoCat.exe direto..."));
+            }
+            catch (Exception e) { Log(L("ERROR: ", "ERRO: ") + e.Message); }
         }
 
         void Procurar()
@@ -233,9 +262,10 @@ namespace BongoModsInstalador
             Log(n + L(" files copied.", " arquivos copiados."));
             Log(L("Done! Start Bongo Cat from Steam as usual.", "Pronto! Abra o Bongo Cat pela Steam normalmente."));
             Log(L("In game: Ctrl+Shift+M opens PawLoader.", "No jogo: Ctrl+Shift+M abre o PawLoader."));
-            MessageBox.Show(this, L("Installed!\n\nStart Bongo Cat from Steam. Ctrl+Shift+M opens PawLoader.\nTo add mods, drop the .dll into the game's \"mods\" folder.",
-                "Instalado!\n\nAbra o Bongo Cat pela Steam. Ctrl+Shift+M abre o PawLoader.\nPra colocar mods, jogue o .dll na pasta \"mods\" do jogo."),
-                "PawLoader", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            var r = MessageBox.Show(this, L("Installed!\n\nCtrl+Shift+M opens PawLoader.\nTo add mods, drop the .dll into the game's \"mods\" folder.\n\nStart Bongo Cat now?",
+                "Instalado!\n\nCtrl+Shift+M abre o PawLoader.\nPra colocar mods, jogue o .dll na pasta \"mods\" do jogo.\n\nIniciar o Bongo Cat agora?"),
+                "PawLoader", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+            if (r == DialogResult.Yes) IniciarJogo();
         }
 
         // ------------------------------------------------------------ desinstalar

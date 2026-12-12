@@ -23,6 +23,9 @@ namespace PawLoader
         public PawMod Mod { get { return Componente as PawMod; } }
         public bool Ligado { get { return Componente != null && Componente.enabled; } }
         public bool AbrirOpcoes;
+        public string Guid;            // só plugin BepInEx
+        public Compat Compat = Compat.Verde;
+        public List<string> Motivos = new List<string>();
     }
 
     /// <summary>Textos em inglês (padrão) ou português (config Idioma = pt).</summary>
@@ -36,7 +39,7 @@ namespace PawLoader
     public class Loader : BaseUnityPlugin
     {
         public const string Guid = "br.pedroaires.pawloader";
-        public const string Versao = "1.3.1";
+        public const string Versao = "1.4.0";
 
         public static Loader Instancia;
         public static readonly List<InfoMod> Mods = new List<InfoMod>();
@@ -96,6 +99,7 @@ namespace PawLoader
             Texturas.Iniciar(h);
 
             CarregarNovos();
+            Conflitos.Analisar();
             L.LogInfo("PawLoader " + Versao + ": " + Mods.Count + " mod(s) em " + PastaMods);
             if (CfgAviso.Value) _menu.Avisar(TextoAviso());
         }
@@ -156,6 +160,8 @@ namespace PawLoader
             {
                 tipos = e.Types.Where(t => t != null).ToArray();
                 foreach (var le in e.LoaderExceptions.Take(3)) L.LogWarning(nomeArq + ": " + le.Message);
+                var primeira = e.LoaderExceptions.FirstOrDefault(x => x != null);
+                Conflitos.AvisosDeCarga[arq] = primeira != null ? primeira.Message : "?";
             }
 
             int achados = 0;
@@ -220,7 +226,7 @@ namespace PawLoader
         {
             var meta = (BepInPlugin)t.GetCustomAttributes(typeof(BepInPlugin), false)[0];
             var info = new InfoMod { Arquivo = arq, Nome = meta.Name, Versao = meta.Version.ToString(),
-                Descricao = "Plugin BepInEx (" + meta.GUID + ")" };
+                Descricao = "Plugin BepInEx (" + meta.GUID + ")", Guid = meta.GUID };
             Mods.Add(info);
             try
             {
@@ -267,6 +273,7 @@ namespace PawLoader
             }
             if (ligar) _desligados.Remove(info.Nome); else _desligados.Add(info.Nome);
             SalvarDesligados();
+            Conflitos.Analisar();
         }
 
         void OnApplicationQuit()
@@ -277,6 +284,7 @@ namespace PawLoader
         void Update()
         {
             Jogo.Aplicar();
+            if (Menu.Aberto) Conflitos.Talvez();
             if (!Jogo.Pronto) return;
             Sala.Atualizar();
             Texturas.Atualizar();

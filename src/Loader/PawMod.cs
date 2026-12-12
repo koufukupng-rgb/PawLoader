@@ -18,6 +18,11 @@ namespace PawLoader
         public virtual string Autor { get { return "?"; } }
         public virtual string Versao { get { return "1.0.0"; } }
         public virtual string Descricao { get { return ""; } }
+        /// <summary>Mods que não funcionam junto com este (nome, nome da classe, nome do .dll ou GUID).
+        /// Se os dois estiverem ligados, o menu mostra os dois em vermelho.</summary>
+        public virtual string[] Incompativeis { get { return null; } }
+        /// <summary>Mods que este precisa pra funcionar (nome, classe, .dll ou GUID). Se faltar, fica vermelho.</summary>
+        public virtual string[] Requer { get { return null; } }
 
         // ---- Coisas que o loader entrega pronto ----
         /// <summary>Log em BepInEx\LogOutput.log</summary>

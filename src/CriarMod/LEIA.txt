@@ -28,6 +28,10 @@ O que o mod enxerga
 Estrutura de um mod
   public class MeuMod : PawMod { ... }   (PawMod é um MonoBehaviour)
   Nome, Autor, Versao, Descricao  -> aparecem no menu
+  Incompativeis / Requer -> listas de outros mods (nome, classe, .dll ou GUID).
+                      O menu mostra o selo de compatibilidade: verde (ok),
+                      amarelo (possível conflito) ou vermelho (incompatível).
+                      Ex.: public override string[] Incompativeis { get { return new[] { "OutroMod" }; } }
   AoCarregar()        1 vez quando o .dll carrega
   AoLigar()           quando liga (no início e pelo menu). Ponha PatchAll() aqui.
   AoDesligar()        quando desliga no menu (patches do Harmony saem sozinhos)
